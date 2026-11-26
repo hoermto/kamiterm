@@ -3,6 +3,7 @@
 import { api, esc } from '../api.js';
 import { highlightRows, hlArg } from '../highlight.js';
 import { formatGpCommand } from '../gp-overlay.js';
+import { getPrefs, savePrefs } from '../prefs.js';
 import { table, sortRows, sect, html, kv, equityChart, createChart } from '../ui.js';
 
 const de = (v, d = 2) => (Number.isFinite(v) ? v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
@@ -185,12 +186,37 @@ function rangeTabs(charts, dates) {
   return bar;
 }
 
+// Signalbasis (amberPrefs.gswBasis): „EOD (regelkonform)“ = Tagesschluss des letzten abgeschlossenen US-Handelstags,
+// wie GSWBT und die GSW-Alarme; „Aktuell“ = heutiger, noch offener Tageskurs zählt als Schluss (nur Orientierung).
+const gswBasisPref = () => { try { return getPrefs()?.gswBasis === 'live' ? 'live' : 'eod'; } catch { return 'eod'; } };
+const dtime = (iso) => { try { return new Date(iso).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch { return iso; } };
+function gswBasisBar(ctx, d) {
+  const wrap = html('<div class="gsw-basis" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0"></div>');
+  const eodOn = d.basis !== 'LIVE';
+  wrap.append(html('<span title="Gilt für Signal, Phase, Schwellen-Abstand und Swap-Hinweise. Kurse und Werte der Lots sind immer aktuell.">Signal:</span>'));
+  for (const [k, lab, tip] of [['live', 'Aktuell', 'Heutiger, noch offener Tageskurs zählt als Schluss (nicht regelkonform, nur zur Orientierung).'], ['eod', 'EOD (regelkonform)', 'Signal auf Tagesschluss des letzten abgeschlossenen US-Handelstags, wie im Backtest (GSWBT) und in den GSW-Alarmen.']]) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = lab; b.title = tip; b.dataset.basis = k;
+    const on = (k === 'eod') === eodOn;
+    if (on) { b.style.outline = '2px solid #ffa028'; b.setAttribute('aria-pressed', 'true'); }
+    b.onclick = () => { if (!on) { Promise.resolve(savePrefs({ gswBasis: k })).catch(() => {}).finally(() => ctx.go(['GSW', ...ctx.args].join(' '))); } };
+    wrap.append(b);
+  }
+  const e = d.eod;
+  const txt = eodOn
+    ? `Regelkonform: Signal auf Tagesschluss ${deDate(d.asOf)} (US-Handelstag gilt ab ${e?.close || '16:00 New York'} + 30 min als abgeschlossen${e?.partial ? `; der heutige Kurs vom ${deDate(e.liveAsOf)} zählt ab ${dtime(e.settleAt)}` : ''}). Wie GSWBT und die GSW-Alarme: Signal am Tagesschluss, Swap am nächsten Handelstag.`
+    : e?.partial
+      ? `Aktuell: Signal mit dem heutigen, noch offenen Tageskurs (${deDate(d.asOf)}), nur zur Orientierung. Regelwerk, Backtest und Alarme rechnen mit Tagesschlusskursen (EOD: ${deDate(e.asOf)}).`
+      : `Aktuell: zurzeit kein offener Tageskurs, das Signal entspricht EOD (Tagesschluss ${deDate(d.asOf)}).`;
+  wrap.append(html(`<span class="hint" data-gsw-basis-hint style="margin:0">${esc(txt)}</span>`));
+  return wrap;
+}
+
 // ================= GSW =================
 async function gsw(ctx) {
   ctx.el.replaceChildren(note('Lade GLD, SLV, GC=F, SI=F und das Handelspaar…'));
   let d;
   const dr = loadDraft();
-  const qs = dr ? `?draftFor=${encodeURIComponent(dr.profileId)}&draft=${encodeURIComponent(JSON.stringify(dr.draft))}` : '';
+  const qs = `?basis=${gswBasisPref() === 'live' ? 'LIVE' : 'EOD'}${dr ? `&draftFor=${encodeURIComponent(dr.profileId)}&draft=${encodeURIComponent(JSON.stringify(dr.draft))}` : ''}`;
   try { d = await api.get('/api/gsw' + qs); } catch (e) { if (ctx.live()) ctx.el.replaceChildren(sect('Gold/Silber-Swap · GSW'), note(`Fehler: ${e.message}`), await profileFallback(ctx, !!dr)); return; }
   if (dr && d.profile?.draftStale) clearDraft();
   if (!ctx.live()) return;
@@ -198,6 +224,7 @@ async function gsw(ctx) {
   ctx.onCleanup?.(() => charts.forEach((c) => c.remove()));
   const P = d.params, st = d.state, pair = d.pair, cur = pair.currency;
   ctx.el.replaceChildren(sect(`Gold/Silber-Swap · GSW · ${pair.label} (${pair.venue}, ${cur}) · Stand ${deDate(d.asOf)}`));
+  ctx.el.append(gswBasisBar(ctx, d));
   ctx.el.append(profileBox(ctx, d));
   // Hinweis Regel vs. Buch
   if (d.hint) ctx.el.append(html(`<p class="gsw-hint" style="margin:6px 0;padding:6px 8px;border-left:4px solid ${HINT_COLORS[d.hint.level] || '#777'};background:#111"><strong>${d.hint.level === 'due' ? 'Swap-Signal' : d.hint.level === 'ok' ? 'OK' : 'Hinweis'}:</strong> ${esc(d.hint.text)}</p>`));
