@@ -164,19 +164,30 @@ function multiChart(host, seriesList, { height = 260 } = {}) {
   return { chart, series: out, remove: () => chart.remove() };
 }
 
+// Gewählter Zeitraum der GSW-Charts bleibt gespeichert (amberPrefs.gswRange), auch für später aufgeklappte Charts.
+const GSW_RANGES = [['1J', 1], ['3J', 3], ['5J', 5], ['Max', 0]];
+const gswRangePref = () => { try { const r = getPrefs()?.gswRange; return GSW_RANGES.some(([k]) => k === r) ? r : 'Max'; } catch { return 'Max'; } };
 function rangeTabs(charts, dates) {
   const bar = html('<span class="tabs" style="display:inline-flex;gap:2px"></span>');
   const last = dates.at(-1);
-  for (const [k, yrs] of [['1J', 1], ['3J', 3], ['5J', 5], ['Max', 0]]) {
-    const b = html(`<button type="button" class="tab">${k}</button>`);
+  let yrs = GSW_RANGES.find(([k]) => k === gswRangePref())[1];
+  const apply = (c) => {
+    autoY(c.chart);
+    if (!yrs) { c.chart.timeScale().fitContent(); return; }
+    const from = `${Number(last.slice(0, 4)) - yrs}${last.slice(4)}`;
+    c.chart.timeScale().setVisibleRange({ from: toTime(from < dates[0] ? dates[0] : from), to: toTime(last) });
+  };
+  // multiChart passt im nächsten Frame noch an (fitContent), deshalb danach anwenden
+  const later = (c) => requestAnimationFrame(() => requestAnimationFrame(() => apply(c)));
+  const push = charts.push.bind(charts);
+  charts.push = (...cs) => { const n = push(...cs); cs.forEach(later); return n; };
+  charts.forEach(later);
+  for (const [k, y] of GSW_RANGES) {
+    const b = html(`<button type="button" class="tab${y === yrs ? ' on' : ''}">${k}</button>`);
     b.onclick = () => {
       bar.querySelectorAll('button').forEach((x) => x.classList.remove('on')); b.classList.add('on');
-      for (const c of charts) {
-        autoY(c.chart);
-        if (!yrs) { c.chart.timeScale().fitContent(); continue; }
-        const from = `${Number(last.slice(0, 4)) - yrs}${last.slice(4)}`;
-        c.chart.timeScale().setVisibleRange({ from: toTime(from < dates[0] ? dates[0] : from), to: toTime(last) });
-      }
+      yrs = y; charts.forEach(apply);
+      Promise.resolve(savePrefs({ gswRange: k })).catch(() => {});
     };
     bar.append(b);
   }

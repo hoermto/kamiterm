@@ -30,6 +30,7 @@ export const DEFAULT_PREFS = Object.freeze({
   tapeSource: "standard", // Laufband-Inhalt: "standard" oder "watch" (gewählte W-Listen, tape-core.js)
   tapeLists: Object.freeze([]),
   rslBasis: "friday", // RSL26-Signale: "friday" = Fr-Schluss (regelkonform, wie die Alarme) | "live" = aktuell (laufende Woche)
+  gswRange: "Max", // GSW-Charts: zuletzt gewählter Zeitraum 1J | 3J | 5J | Max
   gswBasis: "eod", // GSW-Signal: "eod" = Tagesschluss des letzten abgeschlossenen US-Handelstags (regelkonform, wie GSWBT und Alarme) | "live" = heutiger Kurs
   clocks: DEFAULT_CLOCKS,
   bar: Object.freeze({ mode: "auto", size: DEFAULT_BAR.length, apps: DEFAULT_BAR }),
@@ -54,6 +55,7 @@ export function normalizePrefs(raw) {
     tapeLists: normalizeTapeLists(r.tapeLists),
     rslBasis: r.rslBasis === "live" ? "live" : "friday",
     gswBasis: r.gswBasis === "live" ? "live" : "eod",
+    gswRange: ["1J", "3J", "5J", "Max"].includes(r.gswRange) ? r.gswRange : "Max",
     clocks: normalizeClocks(r.clocks),
     bar: {
       mode: b.mode === "custom" ? "custom" : "auto",
