@@ -12,3 +12,6 @@ data/settings.json
 *.box-store-snap-*
 # The app window's Edge profile differs per computer
 data/app-window/
+# npm packages and the portable Node.js are installed per computer (start.bat/start.sh does it)
+node_modules/
+.runtime/
