@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {parse} from '../public/js/commands.js';
 import {
-  parseGpOverlay, holdingsGpCommand, formatGpCommand, dePrice, fmtCmdNum,
+  parseGpOverlay, holdingsGpCommand, closedGpCommand, formatGpCommand, dePrice, fmtCmdNum,
 } from '../public/js/gp-overlay.js';
 
 test('parse: GP/CHART/GRAPH/PRICE keep BUY/STOP/SRC/TRAIL as args, also when function-first', () => {
@@ -124,4 +124,19 @@ test('formatGpCommand and dePrice helpers', () => {
     formatGpCommand('AAPL', {buys: [{price: 150.2, date: '2026-11-09'}], stops: [120.16], trail: 20, src: 'RSL'}),
     'AAPL GP BUY=150.2@2026-11-09 STOP=120.16 TRAIL=20 SRC=RSL',
   );
+});
+
+test('closed position: SELL= with date, GP range reaches back to the buy date', () => {
+  const now = new Date('2026-11-28T12:00:00Z');
+  const cmd = closedGpCommand({symbol: 'MRNA', buyPrice: 176.5, buyDate: '2026-08-24', sellPrice: 195, closedDate: '2026-11-23'}, now);
+  assert.equal(cmd, 'MRNA GP 1Y BUY=176.5@2026-08-24 SELL=195@2026-11-23 SRC=RSL');
+  assert.match(closedGpCommand({symbol: 'X', buyPrice: 10, buyDate: '2024-01-02', sellPrice: 12, closedDate: '2024-03-01'}, now), /^X GP 5Y /);
+  assert.match(closedGpCommand({symbol: 'X', buyPrice: 10, buyDate: '2019-01-02', sellPrice: 12, closedDate: '2019-03-01'}, now), /^X GP 10Y /);
+  const parsed = parse(cmd);
+  assert.equal(parsed.fn, 'GP');
+  const ov = parseGpOverlay(parsed.args);
+  assert.deepEqual(ov.sells.map((s) => [s.price, s.date, s.label]), [[195, '2026-11-23', 'RSL Verkauf 195,00']]);
+  assert.equal(ov.buys[0].date, '2026-08-24');
+  assert.equal(ov.hint, 'RSL Kauf 176,50 2026-08-24 · RSL Verkauf 195,00 2026-11-23');
+  assert.match(parseGpOverlay(['SELL=abc']).errors[0], /SELL-Preis ungültig/);
 });

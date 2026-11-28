@@ -1,9 +1,10 @@
 // GP overlay from command parameters only. GP itself does not look up RSL (or any other book).
 //   GP AAPL BUY=150.20@2026-11-09 STOP=120.16 TRAIL=20 SRC=RSL
+//   GP AAPL BUY=150.20@2026-03-02 SELL=171.50@2026-06-15 SRC=RSL   (closed position: entry and exit)
 // BUY/STOP may list several values, comma-separated (decimal point). Date after @ is optional (no date → line, no marker).
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const KEYS = { BUY: 'buy', STOP: 'stop', TRAIL: 'trail', SRC: 'src', SOURCE: 'src' };
+const KEYS = { BUY: 'buy', SELL: 'sell', STOP: 'stop', TRAIL: 'trail', SRC: 'src', SOURCE: 'src' };
 
 export function dePrice(v, d = 2) {
   const n = Number(v);
@@ -34,6 +35,11 @@ function buyLabel(src, price) {
   return src ? `${src} ${kauf}` : kauf;
 }
 
+function sellLabel(src, price) {
+  const v = `Verkauf ${dePrice(price)}`;
+  return src ? `${src} ${v}` : v;
+}
+
 function stopLabel(src, price, trail) {
   const stop = trail > 0 ? `Stop −${deTrailPct(trail)} % ${dePrice(price)}` : `Stop ${dePrice(price)}`;
   return src ? `${src} ${stop}` : stop;
@@ -46,6 +52,7 @@ function stopLabel(src, price, trail) {
 export function parseGpOverlay(args = []) {
   const errors = [];
   const buys = [];
+  const sells = [];
   const stops = [];
   let trail = null;
   let src = null;
@@ -70,20 +77,21 @@ export function parseGpOverlay(args = []) {
       else trail = n;
       continue;
     }
-    if (mapped === 'buy') {
-      if (!val) { errors.push('BUY fehlt (z. B. BUY=150.20@2026-11-09)'); continue; }
+    if (mapped === 'buy' || mapped === 'sell') {
+      const K = mapped.toUpperCase(), into = mapped === 'buy' ? buys : sells;
+      if (!val) { errors.push(`${K} fehlt (z. B. ${K}=150.20@2026-11-09)`); continue; }
       for (const part of val.split(',').map((s) => s.trim()).filter(Boolean)) {
         const bits = part.split('@');
-        if (bits.length > 2) { errors.push(`BUY ungültig: ${part}`); continue; }
+        if (bits.length > 2) { errors.push(`${K} ungültig: ${part}`); continue; }
         const price = Number(bits[0]);
-        if (!Number.isFinite(price) || price <= 0) { errors.push(`BUY-Preis ungültig: ${part}`); continue; }
+        if (!Number.isFinite(price) || price <= 0) { errors.push(`${K}-Preis ungültig: ${part}`); continue; }
         let date = null;
         if (bits[1] != null && bits[1] !== '') {
           if (!validIsoDate(bits[1])) {
-            errors.push(`BUY-Datum ungültig: ${part} (YYYY-MM-DD)`);
+            errors.push(`${K}-Datum ungültig: ${part} (YYYY-MM-DD)`);
           } else date = bits[1];
         }
-        buys.push({ price, date });
+        into.push({ price, date });
       }
       continue;
     }
@@ -98,14 +106,16 @@ export function parseGpOverlay(args = []) {
   }
 
   const buyItems = buys.map((b) => ({ ...b, label: buyLabel(src, b.price) }));
+  const sellItems = sells.map((s) => ({ ...s, label: sellLabel(src, s.price) }));
   const stopItems = stops.map((price) => ({ price, label: stopLabel(src, price, trail) }));
   const parts = [
     ...buyItems.map((b) => (b.date ? `${b.label} ${b.date}` : b.label)),
+    ...sellItems.map((s) => (s.date ? `${s.label} ${s.date}` : s.label)),
     ...stopItems.map((s) => s.label),
   ];
   let hint = parts.join(' · ') || null;
   if (errors.length) hint = [hint, `Ungültig: ${errors.join('; ')}`].filter(Boolean).join(' · ');
-  return { buys: buyItems, stops: stopItems, trail, src, errors, hint };
+  return { buys: buyItems, sells: sellItems, stops: stopItems, trail, src, errors, hint };
 }
 
 function sameTicker(a, b) {
@@ -133,16 +143,37 @@ export function holdingsGpCommand(symbol, positions = []) {
   return formatGpCommand(sym, { buys, stops, trail: trails.length === 1 ? trails[0] : null, src: 'RSL' });
 }
 
-export function formatGpCommand(symbol, { buys = [], stops = [], trail, src } = {}) {
-  const parts = [String(symbol || '').trim(), 'GP'].filter(Boolean);
-  const buyBits = buys.map((b) => {
+/**
+ * GP command for a closed position: entry and exit as BUY=/SELL= with dates, and a range that reaches back to
+ * the buy date (at least 1Y), e.g. `AAPL GP 1Y BUY=150.2@2026-03-02 SELL=171.5@2026-06-15 SRC=RSL`.
+ */
+export function closedGpCommand(p, now = new Date()) {
+  const sym = String(p?.symbol || p?.ticker || '').trim();
+  if (!sym) return 'GP';
+  const bp = Number(p.buyPrice), sp = Number(p.sellPrice);
+  const sellDate = p.closedDate || p.sellDate || null;
+  const days = validIsoDate(String(p.buyDate || '')) ? (now.getTime() - Date.parse(p.buyDate + 'T00:00:00Z')) / 864e5 : 0;
+  const range = days > 3650 ? 'MAX' : days > 1800 ? '10Y' : days > 350 ? '5Y' : '1Y';
+  return formatGpCommand(sym, {
+    range,
+    buys: bp > 0 ? [{ price: bp, date: p.buyDate || null }] : [],
+    sells: sp > 0 ? [{ price: sp, date: sellDate }] : [],
+    src: 'RSL',
+  });
+}
+
+export function formatGpCommand(symbol, { range, buys = [], sells = [], stops = [], trail, src } = {}) {
+  const parts = [String(symbol || '').trim(), 'GP', range].filter(Boolean);
+  const bits = (list) => list.map((b) => {
     const price = b && typeof b === 'object' ? b.price : b;
     const num = fmtCmdNum(price);
     if (!num) return null;
     const date = b && typeof b === 'object' ? b.date : null;
     return date ? `${num}@${date}` : num;
   }).filter(Boolean);
+  const buyBits = bits(buys), sellBits = bits(sells);
   if (buyBits.length) parts.push(`BUY=${buyBits.join(',')}`);
+  if (sellBits.length) parts.push(`SELL=${sellBits.join(',')}`);
   const stopBits = (Array.isArray(stops) ? stops : [stops]).map((s) => fmtCmdNum(s)).filter(Boolean);
   if (stopBits.length) parts.push(`STOP=${stopBits.join(',')}`);
   if (trail > 0) {

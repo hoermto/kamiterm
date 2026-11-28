@@ -36,6 +36,27 @@ function applyGpOverlay(series, overlay, bars) {
       });
     }
   }
+  for (const p of overlay.sells || []) {
+    if (!Number.isFinite(p.price)) continue;
+    series.createPriceLine({
+      price: p.price,
+      color: "#4aa3ff",
+      lineWidth: 1,
+      lineStyle: 2,
+      axisLabelVisible: true,
+      title: p.label || "Verkauf",
+    });
+    const b = p.date && barOn(p.date);
+    if (b) {
+      marks.push({
+        time: b.time,
+        position: "aboveBar",
+        color: "#4aa3ff",
+        shape: "arrowDown",
+        text: "V",
+      });
+    }
+  }
   for (const s of overlay.stops || []) {
     if (!Number.isFinite(s.price)) continue;
     series.createPriceLine({
@@ -47,7 +68,7 @@ function applyGpOverlay(series, overlay, bars) {
       title: s.label || "Stop",
     });
   }
-  if (marks.length) window.LightweightCharts.createSeriesMarkers?.(series, marks);
+  if (marks.length) window.LightweightCharts.createSeriesMarkers?.(series, marks.sort((a, b) => a.time - b.time));
 }
 
 // GP / GIP: the shared OHLC chart (ohlc-chart.js) filling the panel, with the BUY=/STOP= overlay from the command.
@@ -63,7 +84,7 @@ async function chartScreen(ctx, range, type = "candles") {
     fill: true,
     tools: [holdHint],
     decorate: (chart, series, { vis }) => {
-      if (overlay?.buys?.length || overlay?.stops?.length) applyGpOverlay(series, overlay, vis);
+      if (overlay?.buys?.length || overlay?.sells?.length || overlay?.stops?.length) applyGpOverlay(series, overlay, vis);
       const text = overlay?.hint || "";
       holdHint.textContent = text;
       holdHint.style.display = text ? "" : "none";
@@ -277,7 +298,7 @@ export default [
     name: "Price graph",
     group: "Charts",
     needs: true,
-    help: "Linien per BUY=150.20@2026-11-09 STOP=120.16 TRAIL=20 SRC=RSL (auch CHART/GRAPH/PRICE). Mehrere Lots kommagetrennt; Datum hinter @ ist optional. Ohne diese Parameter keine Overlay-Linien — GP sucht nicht selbst in den Holdings.",
+    help: "Linien per BUY=150.20@2026-11-09 STOP=120.16 TRAIL=20 SRC=RSL (auch CHART/GRAPH/PRICE); geschlossene Position zusätzlich SELL=171.50@2026-12-01 (Marker V). Mehrere Lots kommagetrennt; Datum hinter @ ist optional. Ohne diese Parameter keine Overlay-Linien — GP sucht nicht selbst in den Holdings.",
     source:
       "Exchange and Yahoo price history (crypto live, stocks may be delayed). Optional overlays: BUY=/STOP=/TRAIL=/SRC= on the command (see HELP).",
     render: (ctx) =>

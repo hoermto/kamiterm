@@ -1,5 +1,5 @@
 import {api,esc,px,big} from '../api.js';
-import {holdingsGpCommand} from '../gp-overlay.js';
+import {holdingsGpCommand,closedGpCommand} from '../gp-overlay.js';
 import {table,kv,sect,tabs,html,equityChart,downloadText} from '../ui.js';
 import {topXVal,buySlotCandidates} from './rsl-slots.js';
 import {pnlRow,pnlTotals} from './rsl-pnl.js';
@@ -286,6 +286,13 @@ const qShort=v=>v==null||v===''?'—':`<span title="${esc(String(v))}">${esc(Str
 const qCol=(key,label,title)=>({key,label,html:true,left:true,title,fmt:v=>qShort(v)});
 const rrgCols=()=>[qCol('quadrant','RRG',Q_TIP),qCol('weekChange','RRG\nΔ Wo.','RRG-Quadrant Vorwoche → aktuelle Woche'),
   {key:'openSince',label:'RRG-Exit\nseit',left:true,title:'Beginn der noch aktiven Schwächephase (Leading → Weakening/Lagging); — = keine Schwächephase',fmt:v=>v||'—'}];
+/** 30-Tage-Linie (Tagesschlüsse) wie in BOARD/W: grün wenn über dem Startwert, sonst rot. */
+const sparkSvg=(vals)=>{
+  if(!vals?.length||vals.length<2) return '';
+  const lo=Math.min(...vals),hi=Math.max(...vals),w=80,h=16;
+  const pts=vals.map((v,i)=>`${((i/(vals.length-1))*w).toFixed(1)},${(h-((v-lo)/(hi-lo||1))*h).toFixed(1)}`).join(' ');
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><polyline fill="none" style="stroke:var(${vals.at(-1)>=vals[0]?'--up':'--down'})" stroke-width="1.2" points="${pts}"/></svg>`;
+};
 // Icon buttons for row actions: symbol plus tooltip / aria-label.
 const iconBtn=(attr,id,sym,label,cls='')=>`<button type="button" class="ibtn${cls?' '+cls:''}" ${attr}="${esc(id)}" title="${esc(label)}" aria-label="${esc(label)}">${sym}</button>`;
 
@@ -873,7 +880,9 @@ async function rsl(ctx) {
     if(pos.length) {
       const posTable=table(pos,[
         {key:'exitSignal',label:'Exit?',html:true,fmt:(v,r)=>r.signalPending?`<span title="${esc(r.exitHint||'')}">—</span>`:v?`<b style="color:#ff5555" title="${esc(r.exitHint||'Exit-Signal')}">JA</b>`:`<span title="${esc(r.exitHint||'kein Exit-Signal')}">—</span>`},
-        col('symbol','Ticker'),uniCol,maCol,col('buyDate','Kauf-\ndatum'),
+        col('symbol','Ticker'),
+        {key:'_spark',label:'30 Tage',html:true,sort:false,fmt:(_,r)=>{const cmd=holdingsGpCommand(r.symbol,posAll);return `<span data-h-spark="${esc(r.symbol)}" data-h-go="${esc(cmd)}" style="cursor:pointer;display:inline-block;min-width:80px;min-height:16px" title="30 Tage (Tagesschlüsse) · Klick: ${esc(cmd)}">${sparkSvg(r._spark)}</span>`;}},
+        uniCol,maCol,col('buyDate','Kauf-\ndatum'),
         col('buyPrice','Kauf-\nkurs',px),col('qty','Stück',fmtQty),...pnlCols('open'),{...col('note','Notiz'),short:20},
         ...rslHoldCols(d),
         ...rrgCols(),
@@ -883,12 +892,19 @@ async function rsl(ctx) {
           col('trailStop',`Stop\n−${trailNum(cur.trail)} %`,v=>fmt(v,2)),
           {key:'trailDistPct',label:'Fallhöhe\nbis Stop',html:true,fmt:(v,r)=>Number.isFinite(v)?`<span style="color:${r.trailHit?'#ff5555':(v<5?'#ffa028':'inherit')}" title="${esc(r.trailNote||`(Wochenschluss − Stop) / Wochenschluss · Wochenschluss ${fmt(r.trailClose,2)} · Hoch (Wochenschluss) am ${r.trailPeakDate||'—'}`)}">${v.toFixed(2)} %${r.trailNote?' *':''}</span>`:'—'},
         ]:[]),
-        {key:'_v',label:'',html:true,left:true,fmt:(_,r)=>{const cmd=holdingsGpCommand(r.symbol,posAll);return `<span class="ibtns">${iconBtn('data-h-go',cmd,'GP',`Chart: ${cmd}`,'txt')}${iconBtn('data-h-edit',r.id,'✎','Bearbeiten')}${iconBtn('data-h-sell',r.id,'⏏','Verkaufen (auch Teilverkauf)')}${iconBtn('data-h-del',r.id,'✕','Löschen','del')}</span>`;}},
+        {key:'_v',label:'',html:true,left:true,fmt:(_,r)=>{const cmd=holdingsGpCommand(r.symbol,posAll);return `<span class="ibtns">${iconBtn('data-h-edit',r.id,'✎','Bearbeiten')}${iconBtn('data-h-sell',r.id,'⏏','Verkaufen (auch Teilverkauf)')}${iconBtn('data-h-del',r.id,'✕','Löschen','del')}</span>`;}},
       ]);
       const byId=new Map(pos.map(p=>[p.id,p]));
+      // 30-Tage-Linien nachladen (Yahoo spark über /api/fn/board, max. 120 Symbole), Tabelle steht schon
+      const sparkSyms=[...new Set(pos.map(p=>p.symbol).filter(Boolean))];
+      if(sparkSyms.length) api.fn('board',{symbols:sparkSyms.join(',')}).then(({rows})=>{
+        if(!ctx.live()) return;
+        for(const p of pos) p._spark=rows?.[p.symbol]?.spark; // bleibt beim Sortieren der Tabelle erhalten
+        for(const el of posTable.querySelectorAll('[data-h-spark]')) el.innerHTML=sparkSvg(rows?.[el.dataset.hSpark]?.spark);
+      }).catch(()=>{});
       const editBox=html('<div></div>');
       posTable.addEventListener('click',e=>{
-        const go=e.target.closest('button[data-h-go]');
+        const go=e.target.closest('[data-h-go]');
         if(go){e.stopImmediatePropagation();ctx.go(go.dataset.hGo);return;}
         const b=e.target.closest('button[data-h-edit],button[data-h-sell],button[data-h-del]');
         if(!b) return;
@@ -921,8 +937,10 @@ async function rsl(ctx) {
     }
     if(sold.length) {
       const soldTable=table(sold,[col('symbol','Ticker'),uniCol,col('buyDate','Kauf'),col('closedDate','Verkauf'),col('buyPrice','Kauf-\nkurs',px),col('sellPrice','Verkaufs-\nkurs',px),col('qty','Stück',fmtQty),...pnlCols('closed'),{...col('note','Notiz'),short:20},
-        {key:'_c',label:'',html:true,left:true,fmt:(_,r)=>`<span class="ibtns">${iconBtn('data-c-re',r.id,'↺','Wieder öffnen')}${iconBtn('data-c-del',r.id,'✕','Löschen','del')}</span>`}]);
+        {key:'_c',label:'',html:true,left:true,fmt:(_,r)=>{const cmd=closedGpCommand(r);return `<span class="ibtns">${iconBtn('data-c-go',cmd,'GP',`Chart mit Kauf und Verkauf: ${cmd}`,'txt')}${iconBtn('data-c-re',r.id,'↺','Wieder öffnen')}${iconBtn('data-c-del',r.id,'✕','Löschen','del')}</span>`;}}]);
       soldTable.addEventListener('click',e=>{
+        const go=e.target.closest('button[data-c-go]');
+        if(go){e.stopImmediatePropagation();ctx.go(go.dataset.cGo);return;}
         const b=e.target.closest('button[data-c-re],button[data-c-del]');if(!b)return;
         e.stopImmediatePropagation();
         if(b.dataset.cRe) return post({action:'REOPEN',id:b.dataset.cRe});

@@ -5,6 +5,7 @@ Alle nennenswerten Änderungen am Terminal. Versionsnummer: nur in `package.json
 ## [1.9.0] – in Arbeit
 
 ### Neue Funktionen
+- **RSL › Holdings: 30-Tage-Linie je Position** (Tagesschlüsse, grün/rot wie in BOARD/W); Klick öffnet GP mit Kauf-, Stop- und Trailing-Linien. Der GP-Knopf in den Holdings entfällt. **Geschlossene Positionen: GP-Knopf** mit Kauf- und Verkaufsmarker (K/V) und einem Zeitraum ab dem Kaufdatum. GP versteht dafür `SELL=171.50@2026-12-01` (wie `BUY=`, blaue Linie und Marker V).
 - **GSW › Signal „Aktuell“ | „EOD (regelkonform)“** (Standard EOD, gemerkt in den UI-Einstellungen `gswBasis`): GSWBT rechnet mit Tagesschlusskursen (Signal am Schluss von Tag t, Swap am Schluss von t+1). Bisher zählte in GSW während des US-Handels der heutige, noch offene Tageskurs als Schluss. EOD = Signal, Phase, Schwellen-Abstand, Swap-Hinweise und Charts bis zum letzten abgeschlossenen US-Handelstag (16:00 New York + 30 min, Sommerzeit korrekt; Signalreihen GC=F, SI=F, GLD, SLV); Kurse und Werte der Lots bleiben aktuell. Hinweiszeile mit Stichtag und ab wann der heutige Kurs zählt. Die GSW-Alarme und GSWBT (Job und Einzellauf) rechnen immer EOD, also ohne offenen Tageskurs. API: `GET /api/gsw?basis=EOD|LIVE`, Antwort `basis`, `eod {asOf, last, partial, liveAsOf, settleAt}`.
 
 ### Änderungen
