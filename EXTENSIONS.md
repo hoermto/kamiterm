@@ -62,7 +62,7 @@ it. After backend changes restart this copy; after UI changes refresh the browse
 | `GSWBT` | GSW-Backtest: Grid, Robust-Rangliste (Nachbarschaftsmittel End-Unzen), Walk-Forward jährlich, OOS-Neustart, Handelspaar wählbar; „Parameter übernehmen“ schreibt in die GSW-Einstellungen |
 
 
-Gruppe „Kamikaze“ in HELP (Feld `group` je Funktion, kein Eintrag in `data/settings.json`): RSL26, RSLBT, RRG, MPUT, PARAMHEATMAP, GSW, GSWBT, FV, FVSCAN, HEAT sowie seit 22.11.2026 DMOV und DSCAN (vorher „Equities“).
+Gruppe „Kamikaze“ in HELP (Feld `group` je Funktion, kein Eintrag in `data/settings.json`): RSL26, RSLBT, RRG, MPUT, GSW, GSWBT, FV, FVSCAN, HEAT sowie seit 22.11.2026 DMOV und DSCAN (vorher „Equities“).
 
 RSL26 and MPUT have universe tabs and parameter inputs. RRG has quadrant tabs,
 sector selector, a four-quadrant graph with eight weekly tail points, and a table.
@@ -307,8 +307,8 @@ API check helper: `/api/fn/ma?action=CHECK&symbols=AAPL,MPC&universe=SPX`.
 - **`confirmWeeks=`** (default **1**, range 1–8): confirmation weeks for
   `RRGEXIT=CONFIRM` before a protected leader exits.
 - **`RANKTOP=0`**: Rank-Schutz aus (sofortiger Exit bei Weakness für RANK/CONFIRM).
-- Parameter-Grid / Heatmaps: `PARAMHEATMAP` UI + `data/backtests/grid-2026-11-09.*`
-  and `data/backtests/heatmaps-2026-11-09/`.
+- Parameter-Grid / Heatmaps (Research, nur Dateien): `scripts/param-grid.mjs` → `data/backtests/grid-2026-11-09.*`
+  und `data/backtests/heatmaps-2026-11-09/`. Die Ansicht PARAMHEATMAP ist seit 1.9.0 entfernt.
 - Tool-Einstellungen: `data/settings.json` (Seafile-sync) + localStorage; UI merkt
   letzte Werte; `RSL26 RESET` / Button „Zurücksetzen“. Exit-Info-Panel in RSL26.
 - 10y-Vergleich: `data/backtests/10y-2026-11-09/` (+ `10y-2026-11-09.csv`).
@@ -474,7 +474,6 @@ Walk-Forward wählt Plateau (überschreibbar mit `--pick raw|manual`).
 - Ältere Einzelskripte (`n-sweep.mjs`, `10y-compare.mjs`, `walk-forward.mjs`, `param-grid.mjs`,
   `strategy-variant-compare.mjs`) akzeptieren dieselben Extras per `--trail/--trail-lock/--ranking`
   oder `RSL_TRAIL`, `RSL_TRAILLOCK`, `RSL_RANKING` (ohne Angabe: unveränderte Ergebnisse).
-- Die Heatmap-Ansicht (`PARAMHEATMAP`) zeigt gespeicherte Grid-Dateien vom 09.11.2026 (TRAIL 0, RSL26); sie rechnet nicht live.
 
 ### RSL26 Scanner vs. RSL-BT, Profile
 

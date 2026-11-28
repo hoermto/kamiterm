@@ -1208,108 +1208,6 @@ async function mput(ctx) {
   diagnostics(ctx,{...d,excluded:[]});
 }
 
-async function paramHeatmap(ctx) {
-  ctx.el.replaceChildren(note('Lade Parameter-Grid …'));
-  let data;
-  try {
-    const r = await fetch('/data/backtests/grid-2026-11-09.json', { cache: 'no-store' });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    data = await r.json();
-  } catch (e) {
-    ctx.el.replaceChildren(sect('Parameter-Heatmap'), note(`Grid-Daten nicht gefunden (${e.message}). Zuerst scripts/param-grid.mjs ausführen.`));
-    return;
-  }
-  if (!ctx.live()) return;
-  const cells = data.cells || [];
-  const modes = [...new Set(cells.map(c => c.mode))];
-  const metrics = [
-    { id: 'mar', label: 'MAR' },
-    { id: 'cagr', label: 'CAGR' },
-    { id: 'maxDD', label: 'MaxDD' },
-    { id: 'robustness', label: 'Robustness' },
-    { id: 'sharpe', label: 'Sharpe' },
-    { id: 'score', label: 'Score' },
-  ];
-  const savedH = await loadToolSettings('PARAMHEATMAP',{mode:'RANK',rs:1,metric:'mar'});
-  let mode = modes.includes(savedH.mode) ? savedH.mode : (modes.includes('RANK') ? 'RANK' : modes[0]);
-  let rs = savedH.rs!=null?+savedH.rs:1;
-  let metric = savedH.metric||'mar';
-  const ns = [...new Set(cells.map(c => c.n))].sort((a, b) => a - b);
-
-  const root = html('<div></div>');
-  const controls = html('<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0"></div>');
-  const modeSel = document.createElement('select');
-  for (const m of modes) { const o = document.createElement('option'); o.value = m; o.textContent = m; if (m === mode) o.selected = true; modeSel.append(o); }
-  const rsSel = document.createElement('select');
-  rsSel.innerHTML = '<option value="1">RS-Exit an</option><option value="0">RS-Exit aus</option>';
-  const metSel = document.createElement('select');
-  for (const m of metrics) { const o = document.createElement('option'); o.value = m.id; o.textContent = m.label; if (m.id === metric) o.selected = true; metSel.append(o); }
-  controls.append(html('<label>Mode </label>'), modeSel, html('<label>RS </label>'), rsSel, html('<label>Metric </label>'), metSel);
-  const summary = html('<div></div>');
-  const heatHost = html('<div style="overflow:auto"></div>');
-  const legend = note('Farbe = Metric-Wert (grün besser außer MaxDD). ★ best raw MAR · ○ best robust plateau (im gewählten Slice). Survivorship-Bias; FEE=$1/Trade fix.');
-
-  function colorFor(v, metricId, vmin, vmax) {
-    if (v == null || !Number.isFinite(v)) return '#222';
-    let t = (vmax > vmin) ? (v - vmin) / (vmax - vmin) : 0.5;
-    if (metricId === 'maxDD') t = 1 - t; // less negative = better → flip
-    t = Math.max(0, Math.min(1, t));
-    const r = Math.round(220 * (1 - t) + 40 * t);
-    const g = Math.round(60 + 160 * t);
-    const b = Math.round(70 * (1 - t) + 80 * t);
-    return `rgb(${r},${g},${b})`;
-  }
-  function render() {
-    mode = modeSel.value; rs = +rsSel.value; metric = metSel.value;
-    const subset = cells.filter(c => c.mode === mode && (c.rsExit ? 1 : 0) === rs);
-    const rts = [...new Set(subset.map(c => c.rankTop))].sort((a, b) => a - b);
-    const vals = subset.map(c => c[metric]).filter(Number.isFinite);
-    const vmin = vals.length ? Math.min(...vals) : 0;
-    const vmax = vals.length ? Math.max(...vals) : 1;
-    // best CW per (n,rt)
-    const pick = new Map();
-    for (const c of subset) {
-      const k = `${c.n}|${c.rankTop}`;
-      const prev = pick.get(k);
-      if (!prev || (c.mar ?? -999) > (prev.mar ?? -999)) pick.set(k, c);
-    }
-    const br = data.bestRaw, bb = data.bestRobust;
-    let table = `<table style="border-collapse:collapse;font-size:12px"><thead><tr><th style="padding:4px">RT\\N</th>${ns.map(n => `<th style="padding:4px">${n}</th>`).join('')}</tr></thead><tbody>`;
-    for (const rt of rts) {
-      table += `<tr><th style="padding:4px;text-align:right">${rt}</th>`;
-      for (const n of ns) {
-        const c = pick.get(`${n}|${rt}`);
-        const v = c ? c[metric] : null;
-        const bg = colorFor(v, metric, vmin, vmax);
-        let mark = '';
-        if (br && br.mode === mode && (br.rsExit ? 1 : 0) === rs && br.n === n && br.rankTop === rt) mark += '★';
-        if (bb && bb.mode === mode && (bb.rsExit ? 1 : 0) === rs && bb.n === n && bb.rankTop === rt) mark += '○';
-        const tip = c ? `N=${c.n} RT=${c.rankTop} CW=${c.confirmWeeks} CAGR=${c.cagr?.toFixed?.(1)} MaxDD=${c.maxDD?.toFixed?.(1)} MAR=${c.mar?.toFixed?.(2)} Sharpe=${c.sharpe?.toFixed?.(2)} Rob=${c.robustness?.toFixed?.(2)}` : '';
-        const txt = v == null ? '—' : (typeof v === 'number' ? v.toFixed(metric === 'cagr' || metric === 'maxDD' ? 1 : 2) : v);
-        table += `<td title="${esc(tip)}" style="padding:6px 8px;background:${bg};color:#111;text-align:center;border:1px solid #333">${esc(txt)}${mark}</td>`;
-      }
-      table += '</tr>';
-    }
-    table += '</tbody></table>';
-    heatHost.innerHTML = table;
-    const top = (data.top5 || []).map((c, i) => `${i + 1}. ${c.mode} N=${c.n} RT=${c.rankTopLabel || c.rankTop} RS=${c.rsExit ? 1 : 0} CW=${c.confirmWeeks} · CAGR ${c.cagr?.toFixed?.(1)}% · MaxDD ${c.maxDD?.toFixed?.(1)}% · MAR ${c.mar?.toFixed?.(2)} · Sharpe ${c.sharpe?.toFixed?.(2)} · Rob ${c.robustness?.toFixed?.(2)}`).join('\n');
-    summary.replaceChildren(
-      note(`Best raw MAR: ${br ? `${br.mode} N=${br.n} RT=${br.rankTop} RS=${br.rsExit ? 1 : 0} CW=${br.confirmWeeks} · MAR ${br.mar?.toFixed?.(2)}` : '—'}`),
-      note(`Best robust plateau: ${bb ? `${bb.mode} N=${bb.n} RT=${bb.rankTop} RS=${bb.rsExit ? 1 : 0} CW=${bb.confirmWeeks} · Smooth ${bb.smoothScore?.toFixed?.(2)} Rob ${bb.robustness?.toFixed?.(2)}` : '—'}`),
-      html(`<details><summary>Top 5 (Score)</summary><pre style="white-space:pre-wrap">${esc(top)}</pre></details>`),
-      note(`Cells: ${cells.length} · FEE=${data.meta?.fee ?? 1} · ${data.meta?.note || ''}`),
-    );
-  }
-  modeSel.onchange = rsSel.onchange = metSel.onchange = ()=>{ saveToolSettings('PARAMHEATMAP',{mode:modeSel.value,rs:+rsSel.value,metric:metSel.value}); render(); };
-  rsSel.value=String(rs); metSel.value=metric;
-  ctx.el.replaceChildren(sect('Parameter-Heatmap · RSL26 Grid'), controls, summary, heatHost, legend,
-    note('PNG-Heatmaps: data/backtests/heatmaps-2026-11-09/ (Overview: overview-MAR.png)'),
-    note('Rank-Schutz: geschützt nur solange Rank ≤ RANKTOP; z.B. Kauf Rank 10 bei RT=10 → Exit sobald Rank 11+ und Schwächephase. Exit-Details: RSL26 Info-Feld.'));
-  root.append(); // noop
-  render();
-}
-
-
 async function rslbt(ctx) {
   const q=keys(ctx.args);
   const argsU=ctx.args.map(a=>String(a).toUpperCase());
@@ -1557,5 +1455,4 @@ export default [
   {id:'RSLBT',name:'RSL-BT · manueller Backtest und Parameter-Profile',group:'Kamikaze',needs:false,source:'Yahoo weekly closes; same engine as RSL26; profiles in data/settings.json',render:rslbt},
   {id:'RRG',name:'Sector rotation vs SPX + stock drill-down / season filter',group:'Kamikaze',needs:false,source:'Yahoo; sector ETF proxies; JdK-style approximation',render:rrg},
   {id:'MPUT',name:'Married-put scanner: bottom + RRG Winter→Spring + 6–12M far-OTM put, dividends, max risk',group:'Kamikaze',needs:false,source:'Yahoo prices; CBOE delayed options; realized-vol IVR proxy, not true IVR',render:mput},
-  {id:'PARAMHEATMAP',name:'Parameter-Heatmap (N × RANKTOP × Exit-Mode × RS-Exit)',group:'Kamikaze',needs:false,source:'Offline grid JSON public/data/backtests/grid-2026-11-09.json; FEE=$1/trade fixed',render:paramHeatmap},
 ];
