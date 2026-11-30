@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { Worker } from 'worker_threads';
-import { writeFileSync, mkdirSync, readFileSync, copyFileSync } from 'fs';
+import { writeFileSync, mkdirSync, readFileSync } from 'fs';
 import { history, batch } from '../lib/fn/grokki-data.js';
 import { universe } from '../lib/fn/grokki-universes.js';
 import { toGermanCsv } from '../lib/fn/grokki-math.js';
@@ -14,7 +14,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..');
 const OUT = path.join(ROOT, 'data/backtests');
 const HEAT = path.join(OUT, 'heatmaps-2026-11-09');
-const PUB = path.join(ROOT, 'public/data/backtests');
 const YEARS = 5, START = 10000, FEE = 1;
 const NS = [5, 8, 10, 12, 15, 20, 25, 30, 40, 50];
 const RT_FIXED = [0, 5, 10, 15, 20, 25, 35, 50];
@@ -22,7 +21,6 @@ const MODES = ['RANK', 'CONFIRM', 'DIRECT', 'DIRECT+RSL', 'OFF'];
 const WORKERS = Math.max(2, Math.min(8, cpus().length));
 
 mkdirSync(HEAT, { recursive: true });
-mkdirSync(PUB, { recursive: true });
 
 console.log('Loading SPX cache…');
 const t0 = Date.now();
@@ -211,7 +209,6 @@ const payload = {
   cells: cells.map(({ equity, ...r }) => r),
 };
 writeFileSync(path.join(OUT, 'grid-2026-11-09.json'), JSON.stringify(payload));
-copyFileSync(path.join(OUT, 'grid-2026-11-09.json'), path.join(PUB, 'grid-2026-11-09.json'));
 
 const cols = [
   { key: 'mode', label: 'Mode' }, { key: 'n', label: 'N' }, { key: 'rankTop', label: 'RANKTOP' },
@@ -233,7 +230,6 @@ const csvRows = cells.map((c) => ({
 }));
 function num(v, d = 2) { return Number.isFinite(v) ? Number(v.toFixed(d)) : ''; }
 writeFileSync(path.join(OUT, 'grid-2026-11-09.csv'), toGermanCsv(csvRows, cols));
-copyFileSync(path.join(OUT, 'grid-2026-11-09.csv'), path.join(PUB, 'grid-2026-11-09.csv'));
 
 writeFileSync('/tmp/grid-plot-data.json', JSON.stringify({ cells, bestRaw, bestRobust, NS, RT_FIXED, MODES, HEAT }));
 console.log('Plotting heatmaps…');

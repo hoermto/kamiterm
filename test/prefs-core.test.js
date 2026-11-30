@@ -67,3 +67,12 @@ test('rslBasis: Standard Fr-Schluss (regelkonform), nur "live" als Alternative',
   assert.equal(normalizePrefs({ rslBasis: 'live' }).rslBasis, 'live');
   assert.equal(normalizePrefs({ rslBasis: 'quatsch' }).rslBasis, 'friday');
 });
+
+test('gswBasis: Standard EOD (regelkonform), nur "live" als Alternative', () => {
+  assert.equal(normalizePrefs({}).gswBasis, 'eod');
+  assert.equal(normalizePrefs({ gswBasis: 'live' }).gswBasis, 'live');
+  assert.equal(normalizePrefs({ gswBasis: 'quatsch' }).gswBasis, 'eod');
+  assert.equal(normalizePrefs({}).gswRange, 'Max');
+  assert.equal(normalizePrefs({ gswRange: '3J' }).gswRange, '3J');
+  assert.equal(normalizePrefs({ gswRange: '7J' }).gswRange, 'Max');
+});

@@ -1,8 +1,19 @@
 # Changelog · Amber Terminal
 
-Alle nennenswerten Änderungen am Terminal. Versionsnummer: `package.json` (Server-Banner, `/api/health`, `/api/about`, MCP-Server) und `public/js/version.js` (Kopfzeile, HELP).
+Alle nennenswerten Änderungen am Terminal. Versionsnummer: nur in `package.json`. Server-Banner, `/api/health`, `/api/about`, MCP-Server und Updater lesen sie dort; die Oberfläche (Kopfzeile, HELP) bekommt sie über `/js/version.js`, das der Server aus `package.json` erzeugt. Neue Version: `npm version x.y.z --no-git-tag-version` (setzt `package.json` und `package-lock.json`), danach `npm install` (frischt nur die npm-Marke auf, sonst meldet die Startprüfung veraltete Pakete), dazu eine Überschrift `## [x.y.z]` hier.
 
-## [1.8.2] – in Arbeit
+## [1.9.0] – in Arbeit
+
+### Neue Funktionen
+- **RSL › Holdings: 30-Tage-Linie je Position** (Tagesschlüsse, grün/rot wie in BOARD/W); Klick öffnet GP mit Kauf-, Stop- und Trailing-Linien. Der GP-Knopf in den Holdings entfällt. **Geschlossene Positionen: GP-Knopf** mit Kauf- und Verkaufsmarker (K/V) und einem Zeitraum ab dem Kaufdatum. GP versteht dafür `SELL=171.50@2026-12-01` (wie `BUY=`, blaue Linie und Marker V).
+- **GSW › Signal „Aktuell“ | „EOD (regelkonform)“** (Standard EOD, gemerkt in den UI-Einstellungen `gswBasis`): GSWBT rechnet mit Tagesschlusskursen (Signal am Schluss von Tag t, Swap am Schluss von t+1). Bisher zählte in GSW während des US-Handels der heutige, noch offene Tageskurs als Schluss. EOD = Signal, Phase, Schwellen-Abstand, Swap-Hinweise und Charts bis zum letzten abgeschlossenen US-Handelstag (16:00 New York + 30 min, Sommerzeit korrekt; Signalreihen GC=F, SI=F, GLD, SLV); Kurse und Werte der Lots bleiben aktuell. Hinweiszeile mit Stichtag und ab wann der heutige Kurs zählt. Die GSW-Alarme und GSWBT (Job und Einzellauf) rechnen immer EOD, also ohne offenen Tageskurs. API: `GET /api/gsw?basis=EOD|LIVE`, Antwort `basis`, `eod {asOf, last, partial, liveAsOf, settleAt}`.
+
+### Änderungen
+- **PARAMHEATMAP entfernt:** Die Ansicht zeigte nur das feste Grid vom 09.11.2026 (SPX 5 J., ohne Trailing-Stop und Rangliste), nicht die Grundlage des heutigen Profils. Parameter-Robustheit prüft der Walk-Forward in RSLBT; die Research-Dateien in `data/backtests/` und `scripts/param-grid.mjs` bleiben (das Skript kopiert nicht mehr nach `public/data/backtests/`).
+- **GSW › Chart-Zeitraum bleibt gemerkt:** Die Auswahl 1J | 3J | 5J | Max gilt beim nächsten Öffnen wieder, auch für später aufgeklappte Charts (`amberPrefs.gswRange`, Standard Max). Bisher zeigte GSW immer Max.
+- **Versionsnummer nur noch in `package.json`:** `public/js/version.js` entfällt, der Server erzeugt `/js/version.js` daraus; die Kopfzeile in `index.html` trägt keine feste Nummer mehr. Neue Version mit `npm version x.y.z --no-git-tag-version` (aktualisiert auch `package-lock.json`).
+
+## [1.8.2] – 2026-11-25
 
 ## [1.8.1] – 2026-11-25
 

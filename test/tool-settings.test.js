@@ -29,9 +29,9 @@ test('tool settings defaults and save/load/reset', () => {
 
 test('settings persist for multiple tools', () => {
   saveTool('RRG', { season: 'LEADING', sector: 'XLK' });
-  saveTool('PARAMHEATMAP', { mode: 'CONFIRM', metric: 'sharpe' });
+  saveTool('MPUT', { universe: 'NDX', otm: 20 });
   assert.equal(getTool('RRG').season, 'LEADING');
-  assert.equal(getTool('PARAMHEATMAP').mode, 'CONFIRM');
+  assert.equal(getTool('MPUT').universe, 'NDX');
 });
 
 test('profiles save load overwrite and delete, survive tool reset', () => {
