@@ -5,11 +5,12 @@ import {topXVal,buySlotCandidates} from './rsl-slots.js';
 import {pnlRow,pnlTotals} from './rsl-pnl.js';
 import {getPrefs,savePrefs} from '../prefs.js';
 import {highlightRows} from '../highlight.js';
+import { dateLocale, locale } from '../i18n.js';
 const fmt=(v,d=2)=>Number.isFinite(v)?v.toFixed(d):'—';
 const fmt0=v=>Number.isFinite(v)?String(Math.round(v)):'—';
 const pct=v=>Number.isFinite(v)?`${v.toFixed(2)}%`:'—';
 /** Stückzahl: bis 4 Nachkommastellen, deutsches Format, ohne Nullen am Ende (3,25 · 10 · 0,1235). */
-const fmtQty=v=>{const n=Number(v);return v!=null&&v!==''&&Number.isFinite(n)?n.toLocaleString('de-DE',{maximumFractionDigits:4,minimumFractionDigits:0}):'—';};
+const fmtQty=v=>{const n=Number(v);return v!=null&&v!==''&&Number.isFinite(n)?n.toLocaleString(locale(),{maximumFractionDigits:4,minimumFractionDigits:0}):'—';};
 const note=s=>html(`<p class="hint">${esc(s)}</p>`);
 /** Aufklappbare Zeile (<details>), Standard zu; Offen-Zustand pro key in localStorage. */
 function collapsible(key, summary, nodes, {open=false}={}){
@@ -466,7 +467,7 @@ function renderBacktestResults(ctx,d) {
   const b=d.backtest;
   if(b && !b.pending) {
     const s=b.stats||{};
-    const money=v=>Number.isFinite(v)?v.toLocaleString('de-DE',{maximumFractionDigits:2}):'—';
+    const money=v=>Number.isFinite(v)?v.toLocaleString(locale(),{maximumFractionDigits:2}):'—';
     const isWf=d.paramMode==='WALKFORWARD'||b.paramMode==='WALKFORWARD'||!!b.yearly;
     ctx.el.append(sect(isWf?'Backtest-Ergebnis · Walk-Forward (jährlich neu tunen)':'Backtest-Ergebnis · Wöchentliche Top-N (Cash-Pool, Research)'),
       kv([
@@ -798,7 +799,7 @@ async function rsl(ctx) {
   ctx.el.append(holdingsHost);
   const today=new Date().toISOString().slice(0,10);
   const curSym=c=>c==='EUR'?'€':c==='USD'?'$':c;
-  const money2=(v,c)=>Number.isFinite(v)?`${v.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})} ${curSym(c)}`:'—';
+  const money2=(v,c)=>Number.isFinite(v)?`${v.toLocaleString(locale(),{minimumFractionDigits:2,maximumFractionDigits:2})} ${curSym(c)}`:'—';
   const pnlColor=v=>!Number.isFinite(v)?'inherit':v>0?'var(--up)':v<0?'var(--down)':'inherit';
   const pnlCols=(kind)=>[
     ...(kind==='open'?[{key:'_px',label:'Kurs',fmt:(_,r)=>{const x=pnlRow(r);return x.price!=null?px(x.price):'—';}},
@@ -1220,7 +1221,7 @@ async function mput(ctx) {
    col('ask','Put Ask/sh',px),col('theta','Theta $/Tag',v=>fmt(v,4)),col('thetaPctPerDay','Theta %/Tag',v=>fmt(v,3)),col('oi','OI',big),
    col('divExpected','Div. bis Verfall /sh',px),col('divCount','# Div',fmt0),col('breakEven','Breakeven',px),
    col('maxLoss','Max Risiko $/sh',px),col('maxLoss100','Max Risiko /100',px),col('maxLossPct','Max Risiko %',pct),
-   col('asOf','Quote-Zeit',v=>v?new Date(v).toLocaleString('de-DE',{timeZone:'Europe/Berlin'})+' Europe/Berlin':'—')],{onRow:r=>ctx.go(`OMON ${r.ticker} ${r.expiry}`)}));
+   col('asOf','Quote-Zeit',v=>v?new Date(v).toLocaleString(dateLocale(),{timeZone:'Europe/Berlin'})+' Europe/Berlin':'—')],{onRow:r=>ctx.go(`OMON ${r.ticker} ${r.expiry}`)}));
   ctx.el.append(note('Max Risiko/Aktie = Aktienkurs + Put-Ask − LP-Strike − erwartete Dividenden bis Verfall. Dividenden projiziert (letzte Dividende im Median-Rhythmus), nicht garantiert.'));
   if(d.excluded?.length) ctx.el.append(html(`<details><summary>${d.excluded.length} ausgeschlossen (Gründe)</summary><pre style="white-space:pre-wrap">${esc(d.excluded.map(e=>`${e.ticker}: ${e.reason}`).join('\n'))}</pre></details>`));
   diagnostics(ctx,{...d,excluded:[]});

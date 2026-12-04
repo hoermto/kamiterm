@@ -4,6 +4,7 @@
 import { api, esc, px, pct, chg, cls } from "../api.js";
 import { table, sect, html, delayTag } from "../ui.js";
 import { toSecurity, bbgCode, yahooSymbol, lookupList } from "../securities.js";
+import { dateLocale } from "../i18n.js";
 
 export const DEFAULT_WATCH = [
   "SPX INDEX",
@@ -404,7 +405,7 @@ export const alertText = (a) =>
   a.message || `${a.symbol} ${OP_WORDS[a.op] || a.op} ${a.right}`;
 const when = (t) =>
   t
-    ? new Date(t).toLocaleString("en-GB", {
+    ? new Date(t).toLocaleString(dateLocale(), {
         day: "numeric",
         month: "short",
         hour: "2-digit",

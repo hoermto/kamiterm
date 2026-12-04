@@ -6,12 +6,13 @@ import { formatGpCommand } from '../gp-overlay.js';
 import { getPrefs, savePrefs } from '../prefs.js';
 import { table, sortRows, sect, html, kv, equityChart, createChart, themeColor, seriesMarkers } from '../ui.js';
 import { addWatermark } from '../ohlc-chart.js';
+import { dateLocale, locale } from '../i18n.js';
 
-const de = (v, d = 2) => (Number.isFinite(v) ? v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
-const deMax = (v, d = 4) => (Number.isFinite(v) ? v.toLocaleString('de-DE', { maximumFractionDigits: d }) : '—');
+const de = (v, d = 2) => (Number.isFinite(v) ? v.toLocaleString(locale(), { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
+const deMax = (v, d = 4) => (Number.isFinite(v) ? v.toLocaleString(locale(), { maximumFractionDigits: d }) : '—');
 const pc = (v, d = 2) => (Number.isFinite(v) ? `${de(v * 100, d)} %` : '—');
 const pcs = (v, d = 2) => (Number.isFinite(v) ? `${v > 0 ? '+' : ''}${de(v, d)} %` : '—');
-const money = (v, cur) => (Number.isFinite(v) ? `${v.toLocaleString('de-DE', { maximumFractionDigits: 0 })} ${cur || ''}`.trim() : '—');
+const money = (v, cur) => (Number.isFinite(v) ? `${v.toLocaleString(locale(), { maximumFractionDigits: 0 })} ${cur || ''}`.trim() : '—');
 const deDate = (s) => (s ? `${s.slice(8, 10)}.${s.slice(5, 7)}.${s.slice(0, 4)}` : '—');
 const note = (s, cls = 'hint') => html(`<p class="${cls}">${esc(s)}</p>`);
 const metalName = (m) => (m === 'gold' ? 'Gold' : m === 'silver' ? 'Silber' : m);
@@ -146,7 +147,7 @@ function multiChart(host, seriesList, { height = 260, watermark = [] } = {}) {
     grid: { vertLines: { color: '#161616' }, horzLines: { color: '#161616' } },
     rightPriceScale: { borderColor: '#262626', visible: true, autoScale: true, scaleMargins: { top: 0.08, bottom: 0.08 } }, leftPriceScale: { borderColor: '#262626', visible: seriesList.some((s) => s.scale === 'left'), autoScale: true, scaleMargins: { top: 0.08, bottom: 0.08 } },
     timeScale: { borderColor: '#262626', minBarSpacing: 0.01 },
-    localization: { priceFormatter: (v) => v.toLocaleString('de-DE', { maximumFractionDigits: Math.abs(v) >= 100 ? 1 : 3 }) },
+    localization: { priceFormatter: (v) => v.toLocaleString(locale(), { maximumFractionDigits: Math.abs(v) >= 100 ? 1 : 3 }) },
   });
   const out = [];
   for (const s of seriesList) {
@@ -202,7 +203,7 @@ function rangeTabs(charts, dates) {
 // Signalbasis (amberPrefs.gswBasis): „EOD (regelkonform)“ = Tagesschluss des letzten abgeschlossenen US-Handelstags,
 // wie GSWBT und die GSW-Alarme; „Aktuell“ = heutiger, noch offener Tageskurs zählt als Schluss (nur Orientierung).
 const gswBasisPref = () => { try { return getPrefs()?.gswBasis === 'live' ? 'live' : 'eod'; } catch { return 'eod'; } };
-const dtime = (iso) => { try { return new Date(iso).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch { return iso; } };
+const dtime = (iso) => { try { return new Date(iso).toLocaleString(dateLocale(), { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch { return iso; } };
 function gswBasisBar(ctx, d) {
   const wrap = html('<div class="gsw-basis" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0"></div>');
   const eodOn = d.basis !== 'LIVE';
@@ -810,9 +811,9 @@ async function gswbt(ctx) {
       const poll = async () => {
         if (!ctx.live()) return;
         const j = await api.get(`/api/gsw/bt?id=${encodeURIComponent(job.id)}`);
-        if (j.status === 'done') { run.disabled = false; status.replaceChildren(note(`Fertig: ${j.result.cells.toLocaleString('de-DE')} Zellen in ${(j.result.ms / 1000).toLocaleString('de-DE')} s · ${j.pair.label} (${j.pair.currency}) · ${deDate(j.result.span.start)} – ${deDate(j.result.span.end)} (${j.result.span.days} Tage)`)); renderResult(j.result, req); return; }
+        if (j.status === 'done') { run.disabled = false; status.replaceChildren(note(`Fertig: ${j.result.cells.toLocaleString(locale())} Zellen in ${(j.result.ms / 1000).toLocaleString(locale())} s · ${j.pair.label} (${j.pair.currency}) · ${deDate(j.result.span.start)} – ${deDate(j.result.span.end)} (${j.result.span.days} Tage)`)); renderResult(j.result, req); return; }
         if (j.status === 'error') { run.disabled = false; status.replaceChildren(note(`Fehler: ${j.error}`)); return; }
-        status.replaceChildren(html(`<p class="hint">${j.status === 'loading' ? 'Lade Kurse…' : `Grid ${j.progress.toLocaleString('de-DE')} / ${j.total.toLocaleString('de-DE')}`} <progress max="${j.total || 1}" value="${j.progress || 0}"></progress></p>`));
+        status.replaceChildren(html(`<p class="hint">${j.status === 'loading' ? 'Lade Kurse…' : `Grid ${j.progress.toLocaleString(locale())} / ${j.total.toLocaleString(locale())}`} <progress max="${j.total || 1}" value="${j.progress || 0}"></progress></p>`));
         setTimeout(poll, 600);
       };
       poll();
@@ -845,8 +846,8 @@ async function gswbt(ctx) {
     // Grid-Tabelle
     const G = r.grid;
     if (r.tax) out.append(note('Grid mit Steuer: Auswahl nach Nachbarschaftsmittel der End-Unzen nach gezahlter Steuer (ohne Liquidationssteuer).'));
-    out.append(sect(`Grid: ${G.total.toLocaleString('de-DE')} Zellen · Roh-Bester ${G.rawBest.U1}/${G.rawBest.L1}/${G.rawBest.S}/${G.rawBest.L2} (${de(G.rawBest.ozEnd, 3)} oz, robust Rang ${G.rawBest.rankRobust}) · Robust-Bester ${G.robustBest.U1}/${G.robustBest.L1}/${G.robustBest.S}/${G.robustBest.L2} (roh Rang ${G.robustBest.rankRaw})`));
-    out.append(note(`Gezeigt: ${G.rows.length.toLocaleString('de-DE')} Zeilen (beste nach Robust- und Roh-Rang). Klick auf Spaltenkopf sortiert, Klick auf Zeile rechnet diese Zelle im Detail (oben). Ränge: gleicher Wert = gleicher Rang.`));
+    out.append(sect(`Grid: ${G.total.toLocaleString(locale())} Zellen · Roh-Bester ${G.rawBest.U1}/${G.rawBest.L1}/${G.rawBest.S}/${G.rawBest.L2} (${de(G.rawBest.ozEnd, 3)} oz, robust Rang ${G.rawBest.rankRobust}) · Robust-Bester ${G.robustBest.U1}/${G.robustBest.L1}/${G.robustBest.S}/${G.robustBest.L2} (roh Rang ${G.robustBest.rankRaw})`));
+    out.append(note(`Gezeigt: ${G.rows.length.toLocaleString(locale())} Zeilen (beste nach Robust- und Roh-Rang). Klick auf Spaltenkopf sortiert, Klick auf Zeile rechnet diese Zelle im Detail (oben). Ränge: gleicher Wert = gleicher Rang.`));
     const cols = [
       { key: 'rankRobust', label: 'Rang\nrobust' }, { key: 'rankRaw', label: 'Rang\nroh' },
       { key: 'U1', label: 'U1' }, { key: 'L1', label: 'L1' }, { key: 'S', label: 'S' }, { key: 'L2', label: 'L2' }, { key: 'window', label: 'Median' }, { key: 'costPct', label: 'Kosten\n%', fmt: (v) => deMax(v, 3) },

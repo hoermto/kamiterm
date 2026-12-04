@@ -4,10 +4,11 @@
 // Typen stehen hier mit 🔕, ohne Popup und ohne Zählen im 🔔.
 import { api, esc } from '../api.js';
 import { table, sect, html } from '../ui.js';
+import { dateLocale } from '../i18n.js';
 
 export const KIND_LABELS = { price: 'Kurs', gsw: 'GSW', rslSell: 'RSL Verkauf', rslBuy: 'RSL Kauf-Kand.' };
 const KIND_COLORS = { price: '#ffa028', gsw: '#f2d21b', rslSell: '#ff4a4a', rslBuy: '#2ecc71' };
-const dt = (iso) => { if (!iso) return '—'; const d = new Date(iso); return Number.isNaN(+d) ? iso : d.toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+const dt = (iso) => { if (!iso) return '—'; const d = new Date(iso); return Number.isNaN(+d) ? iso : d.toLocaleString(dateLocale(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
 const btn = (label, onclick, title = '') => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (title) b.title = title; b.onclick = onclick; return b; };
 /** Zustellstatus kurz: „Mail ✓ · Telegram ✗ (Grund)“. */
 export function deliveryText(d) {

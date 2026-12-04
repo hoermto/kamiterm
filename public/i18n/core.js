@@ -8,6 +8,15 @@ export const DEFAULT_LANG = "de";
 export const normLang = (l) => (Object.hasOwn(LANGS, l) ? l : DEFAULT_LANG);
 /** Locale for numbers: de 1.234,56 · en 1,234.56. */
 export const numLocale = (lang) => (lang === "en" ? "en-US" : "de-DE");
+/** Locale for written dates and times (month names, weekdays): de „24. Nov.“ · en „24 Nov“. */
+export const dateLocale = (lang) => (lang === "en" ? "en-GB" : "de-DE");
+/** A calendar day as text: de 24.11.2026 · en 2026-11-24 (ISO). Takes "YYYY-MM-DD…" or a Date. */
+export function fmtDay(lang, d) {
+  const iso = d instanceof Date ? (Number.isNaN(+d) ? "" : d.toISOString().slice(0, 10)) : String(d ?? "").slice(0, 10);
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!m) return "—";
+  return lang === "en" ? iso : `${m[3]}.${m[2]}.${m[1]}`;
+}
 
 const DICTS = { de: DE };
 

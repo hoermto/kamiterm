@@ -3,6 +3,7 @@
 // the strike in the middle, puts on the right, with the totals and the move the market prices in underneath.
 import { api, esc, px, pct, chg, cls, num } from "../api.js";
 import { tabs, kv, sect, html, delayTag } from "../ui.js";
+import { dateLocale } from "../i18n.js";
 
 const MON = [
   "Jan",
@@ -30,7 +31,7 @@ function expLabel(e) {
   return `${d.getUTCDate()} ${MON[d.getUTCMonth()]}${yr}${e.root ? ` ${e.root}` : ""}`;
 }
 const longDate = (iso) =>
-  dateOf(iso).toLocaleDateString("en-GB", {
+  dateOf(iso).toLocaleDateString(dateLocale(), {
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -120,7 +121,7 @@ function draw(ctx, d, all) {
   const el = ctx.el;
   el.innerHTML = "";
   const asOf = d.asOf
-    ? new Date(d.asOf).toLocaleTimeString("en-GB", {
+    ? new Date(d.asOf).toLocaleTimeString(dateLocale(), {
         hour: "2-digit",
         minute: "2-digit",
       })

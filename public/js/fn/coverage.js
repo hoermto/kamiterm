@@ -2,6 +2,7 @@
 // CT futures curves and OVDV the implied volatility surface.
 import { api, esc, num, px, chg, pct, cls, big } from "../api.js";
 import { table, sect, tabs, html, lineChart, delayTag } from "../ui.js";
+import { dateLocale } from "../i18n.js";
 
 const fin = Number.isFinite;
 const css = (n) =>
@@ -9,7 +10,7 @@ const css = (n) =>
 const utc = (iso) => new Date(`${String(iso).slice(0, 10)}T12:00:00Z`);
 const day = (iso) =>
   iso
-    ? utc(iso).toLocaleDateString("en-GB", {
+    ? utc(iso).toLocaleDateString(dateLocale(), {
         weekday: "short",
         day: "numeric",
         month: "short",
@@ -18,7 +19,7 @@ const day = (iso) =>
     : "—";
 const dayYear = (iso) =>
   iso
-    ? utc(iso).toLocaleDateString("en-GB", {
+    ? utc(iso).toLocaleDateString(dateLocale(), {
         day: "numeric",
         month: "short",
         year: "numeric",
@@ -383,7 +384,7 @@ function ctView(ctx, d) {
 // ---------- OVDV ----------
 const iv = (v) => (fin(v) ? num(v, 1) : "—");
 const expShort = (e) =>
-  `${utc(e.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })} · ${e.days}d`;
+  `${utc(e.date).toLocaleDateString(dateLocale(), { day: "numeric", month: "short", timeZone: "UTC" })} · ${e.days}d`;
 
 function vixBlock(v) {
   const box = html(`<div></div>`);
@@ -436,7 +437,7 @@ function vixBlock(v) {
 function ovdvView(ctx, d, state) {
   ctx.el.innerHTML = "";
   const asOf = d.asOf
-    ? new Date(d.asOf).toLocaleTimeString("en-GB", {
+    ? new Date(d.asOf).toLocaleTimeString(dateLocale(), {
         hour: "2-digit",
         minute: "2-digit",
       })

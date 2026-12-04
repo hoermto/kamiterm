@@ -4,6 +4,7 @@ import { api, esc, px, pct, chg, cls, big, num, date, ago } from "../api.js";
 import { table, kv, sect, tabs, html, delayTag, seriesMarkers } from "../ui.js";
 import { ohlcChart, RANGES } from "../ohlc-chart.js";
 import { parseGpOverlay } from "../gp-overlay.js";
+import { dateLocale } from "../i18n.js";
 
 function isoOfBar(t) {
   return new Date(t * 1000).toISOString().slice(0, 10);
@@ -153,7 +154,7 @@ export default [
       // Times in New York, where the US extended sessions run, so 4:00 to 9:30 and 16:00 to 20:00 read as such.
       const at = (t) =>
         t
-          ? new Date(t * 1000).toLocaleString("en-GB", {
+          ? new Date(t * 1000).toLocaleString(dateLocale(), {
               timeZone: "America/New_York",
               weekday: "short",
               hour: "2-digit",

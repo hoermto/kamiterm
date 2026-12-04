@@ -2,6 +2,7 @@
 import { esc } from "./api.js";
 import { periodPnl, niceTicks } from "./equity-pnl.js";
 import { titlesOnAxis } from "./chart-labels.js";
+import { dateLocale, locale } from "./i18n.js";
 
 // cols: [{ key, label, left, fmt(v,row) -> text, cls(v,row) -> class, html: true, sort: false (not sortable),
 //         short: n (plain-text cells longer than n chars become n+'…' with title=full text; html:true is left alone) }]
@@ -172,6 +173,8 @@ export function createChart(host, options = {}) {
     rightPriceScale: { ...(options.rightPriceScale || {}), borderColor: css("--line") },
     leftPriceScale: { ...(options.leftPriceScale || {}), borderColor: css("--line") },
     timeScale: { ...(options.timeScale || {}), borderColor: css("--line") },
+    // month names on the time axis and the crosshair date in the chosen language
+    localization: { locale: dateLocale(), ...(options.localization || {}) },
   };
   const chart = titlesOnAxis(window.LightweightCharts.createChart(host, opts));
   const add = chart.addSeries.bind(chart);
@@ -316,7 +319,7 @@ export function equityChart(host, seriesList, { storeKey = "equity", height = 26
       ay.title = "Y-Achse automatisch an den sichtbaren Zeitraum anpassen (Doppelklick auf die Achse geht auch)";
       ay.onclick = () => line?.chart.priceScale("right").applyOptions({ autoScale: true });
       bar.append(ay);
-      line.chart.applyOptions({ localization: { priceFormatter: (v) => v.toLocaleString("de-DE", { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : 2 }) } });
+      line.chart.applyOptions({ localization: { priceFormatter: (v) => v.toLocaleString(locale(), { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : 2 }) } });
       // Tageswerte über 10 Jahre (~2500 Punkte) passen bei minBarSpacing 0.5 px nicht in ~700 px → nur die letzten Jahre sichtbar.
       // autoSize kennt die Breite zudem erst nach dem Layout, daher fitContent einen Frame später erneut.
       const ch = line.chart;
@@ -351,8 +354,8 @@ export function equityChart(host, seriesList, { storeKey = "equity", height = 26
 
 const fmtPnl = (v, pct) =>
   !Number.isFinite(v) ? "—" : pct
-    ? `${v > 0 ? "+" : ""}${v.toLocaleString("de-DE", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} %`
-    : `${v > 0 ? "+" : ""}${v.toLocaleString("de-DE", { maximumFractionDigits: 0 })}`;
+    ? `${v > 0 ? "+" : ""}${v.toLocaleString(locale(), { maximumFractionDigits: 1, minimumFractionDigits: 1 })} %`
+    : `${v > 0 ? "+" : ""}${v.toLocaleString(locale(), { maximumFractionDigits: 0 })}`;
 const fmtAxis = (v, pct) => {
   if (pct) return `${+v.toFixed(1)}%`;
   const a = Math.abs(v);
@@ -487,8 +490,8 @@ export function delayTag(q) {
   const t = q.asOf == null ? null : new Date(typeof q.asOf === "number" && q.asOf < 1e12 ? q.asOf * 1000 : q.asOf);
   let text = `delayed ${min} min`;
   if (t && Number.isFinite(+t)) {
-    const hm = t.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-    text = `delayed, ${t.toDateString() === new Date().toDateString() ? hm : `${t.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} ${hm}`}`;
+    const hm = t.toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" });
+    text = `delayed, ${t.toDateString() === new Date().toDateString() ? hm : `${t.toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })} ${hm}`}`;
   }
   return ` <span class="delay" data-noexp title="The source runs ${min} minutes behind the market">${text}</span>`;
 }

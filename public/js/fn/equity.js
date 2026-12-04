@@ -7,6 +7,7 @@ import { table, kv, sect, tabs, html, lineChart, delayTag, seriesMarkers } from 
 import { ohlcChart } from "../ohlc-chart.js";
 import { toSecurity, parseOption, YELLOW } from "../securities.js";
 import { verdictHtml } from "./events.js";
+import { locale } from "../i18n.js";
 
 // Six line colours that read on black and don't look like the green and red of up and down.
 export const PALETTE = [
@@ -219,7 +220,7 @@ async function renderEqs(ctx) {
       `<button type="submit">Screen</button><button type="button" data-reset>Clear</button>`;
     const sortName =
       EQS_COLS.find((c) => c.key === filters.sort)?.label || filters.sort;
-    info.textContent = `${d.total.toLocaleString("en-US")} of ${d.universe.toLocaleString("en-US")} US stocks match.${d.total > d.rows.length ? ` Showing the first ${d.rows.length}.` : ""} Sorted by ${sortName}, ${filters.dir === "asc" ? "lowest" : "highest"} first. Click a heading to sort, a row to open DES.`;
+    info.textContent = `${d.total.toLocaleString(locale())} of ${d.universe.toLocaleString(locale())} US stocks match.${d.total > d.rows.length ? ` Showing the first ${d.rows.length}.` : ""} Sorted by ${sortName}, ${filters.dir === "asc" ? "lowest" : "highest"} first. Click a heading to sort, a row to open DES.`;
     body.innerHTML = "";
     const t = table(d.rows, EQS_COLS, {
       onRow: (r) => ctx.go(`${r.ticker} US EQUITY DES`),

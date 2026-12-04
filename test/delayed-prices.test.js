@@ -8,6 +8,9 @@ import { parseQuote } from "../lib/fn/bq.js";
 import { parseCboe } from "../lib/fn/omon.js";
 import { watchRows } from "../public/js/fn/workspace.js";
 import { delayTag } from "../public/js/ui.js";
+import { setLang } from "../public/js/i18n.js";
+
+setLang("en"); // these labels are checked in English (SETTINGS › Language)
 
 const fixture = (p) =>
   JSON.parse(readFileSync(new URL(`fixtures/${p}`, import.meta.url), "utf8"));

@@ -1,12 +1,13 @@
 // Calendars: economic releases and company earnings.
 import { api, esc, big } from "../api.js";
 import { table, sect, tabs } from "../ui.js";
+import { dateLocale } from "../i18n.js";
 
 const fmtWhen = (iso) => {
   const d = new Date(iso);
   return Number.isNaN(+d)
     ? iso
-    : d.toLocaleString("en-GB", {
+    : d.toLocaleString(dateLocale(), {
         weekday: "short",
         day: "numeric",
         month: "short",
@@ -55,7 +56,7 @@ export default [
                 fmt: (v, r) =>
                   v
                     ? fmtWhen(v)
-                    : `${new Date(`${r.day}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}, all day`,
+                    : `${new Date(`${r.day}T12:00:00`).toLocaleDateString(dateLocale(), { weekday: "short", day: "numeric", month: "short" })}, all day`,
               },
               { key: "country", label: "Country", left: true },
               { key: "event", label: "Event", left: true },
@@ -106,7 +107,7 @@ export default [
       for (const [d, list] of Object.entries(byDay)) {
         ctx.el.append(
           sect(
-            new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", {
+            new Date(`${d}T12:00:00Z`).toLocaleDateString(dateLocale(), {
               weekday: "long",
               day: "numeric",
               month: "long",
