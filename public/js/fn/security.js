@@ -4,7 +4,7 @@ import { api, esc, px, pct, chg, cls, big, num, date, ago } from "../api.js";
 import { table, kv, sect, tabs, html, delayTag, seriesMarkers } from "../ui.js";
 import { ohlcChart, RANGES } from "../ohlc-chart.js";
 import { parseGpOverlay } from "../gp-overlay.js";
-import { dateLocale } from "../i18n.js";
+import { dateLocale, t } from "../i18n.js";
 
 function isoOfBar(t) {
   return new Date(t * 1000).toISOString().slice(0, 10);
@@ -142,6 +142,10 @@ export default [
         if (e.target.dataset.c) ctx.go(e.target.dataset.c);
       };
       ctx.setSource(d.source);
+      // The GP chart (same component: ranges, candles/line, studies, LIVE, watermark) as a section below the profile.
+      const chartHost = html(`<div class="des-chart"></div>`);
+      ctx.el.append(sect(t("Price chart")), chartHost);
+      ohlcChart(ctx, chartHost, { range: "1Y", height: 380 }).catch(() => {});
     },
   },
   {
