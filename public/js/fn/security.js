@@ -1,7 +1,7 @@
 // Screens about one security: description, financials, news, price chart (with studies), intraday chart,
 // price history.
 import { api, esc, px, pct, chg, cls, big, num, date, ago } from "../api.js";
-import { table, kv, sect, tabs, html, delayTag } from "../ui.js";
+import { table, kv, sect, tabs, html, delayTag, seriesMarkers } from "../ui.js";
 import { ohlcChart, RANGES } from "../ohlc-chart.js";
 import { parseGpOverlay } from "../gp-overlay.js";
 
@@ -68,7 +68,7 @@ function applyGpOverlay(series, overlay, bars) {
       title: s.label || "Stop",
     });
   }
-  if (marks.length) window.LightweightCharts.createSeriesMarkers?.(series, marks.sort((a, b) => a.time - b.time));
+  if (marks.length) seriesMarkers(series, marks.sort((a, b) => a.time - b.time));
 }
 
 // GP / GIP: the shared OHLC chart (ohlc-chart.js) filling the panel, with the BUY=/STOP= overlay from the command.

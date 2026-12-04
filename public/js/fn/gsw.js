@@ -4,7 +4,7 @@ import { api, esc } from '../api.js';
 import { highlightRows, hlArg } from '../highlight.js';
 import { formatGpCommand } from '../gp-overlay.js';
 import { getPrefs, savePrefs } from '../prefs.js';
-import { table, sortRows, sect, html, kv, equityChart, createChart } from '../ui.js';
+import { table, sortRows, sect, html, kv, equityChart, createChart, themeColor, seriesMarkers } from '../ui.js';
 
 const de = (v, d = 2) => (Number.isFinite(v) ? v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
 const deMax = (v, d = 4) => (Number.isFinite(v) ? v.toLocaleString('de-DE', { maximumFractionDigits: d }) : '—');
@@ -44,7 +44,7 @@ const HINT_COLORS = { due: '#ff4a4a', warn: '#ffa028', ok: '#2fd36b', info: '#8c
 export const ACTION_COLORS = { due: '#ff4a4a', hold: '#ffa028', spike: '#b469ff', ok: '#2fd36b', info: '#8c8c8c' };
 export function actionCell(a) {
   if (!a) return '—';
-  const c = ACTION_COLORS[a.level] || '#8c8c8c';
+  const c = themeColor(ACTION_COLORS[a.level] || '#8c8c8c');
   const strong = a.level === 'due' || a.level === 'hold';
   return `<span class="gsw-action gsw-action-${esc(a.level)}" style="color:${c};${strong ? 'font-weight:700;' : ''}white-space:nowrap" title="${esc([a.text, a.dist].filter(Boolean).join(' · '))}">${strong ? '● ' : ''}${esc(a.text)}</span>${a.dist ? `<br><span class="hint" style="margin:0;font-size:90%">${esc(a.dist)}</span>` : ''}`;
 }
@@ -72,7 +72,7 @@ function explainRow(key, summary, nodes) {
   return d;
 }
 /** Legende unter einem Chart: [[Farbe, Text, gestrichelt?]]. */
-const legend = (items) => html(`<div class="hint gsw-legend" style="margin:2px 0 8px;display:flex;gap:14px;flex-wrap:wrap">${items.map(([c, t, dash]) => `<span style="white-space:nowrap"><span style="display:inline-block;width:18px;height:0;border-top:2px ${dash ? 'dashed' : 'solid'} ${c};vertical-align:middle;margin-right:4px"></span>${esc(t)}</span>`).join('')}</div>`);
+const legend = (items) => html(`<div class="hint gsw-legend" style="margin:2px 0 8px;display:flex;gap:14px;flex-wrap:wrap">${items.map(([c, t, dash]) => `<span style="white-space:nowrap"><span style="display:inline-block;width:18px;height:0;border-top:2px ${dash ? 'dashed' : 'solid'} ${themeColor(c)};vertical-align:middle;margin-right:4px"></span>${esc(t)}</span>`).join('')}</div>`);
 
 /** Paar-Auswahl (Presets + Benutzerdefiniert); gemeinsam für GSW und GSWBT. */
 function pairPicker(pairs, cur) {
@@ -156,7 +156,7 @@ function multiChart(host, seriesList, { height = 260 } = {}) {
     const ser = chart.addSeries(LW.LineSeries, { color: s.color, lineWidth: s.width || 2, lineStyle: s.style || 0, title: s.title, priceScaleId: s.scale || 'right', priceLineVisible: false, lastValueVisible: s.lastValue !== false, ...(autoscaleInfoProvider ? { autoscaleInfoProvider } : {}) });
     ser.setData(s.data.filter((p) => Number.isFinite(p.value)));
     for (const l of s.lines || []) ser.createPriceLine({ price: l.price, color: l.color, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: l.title });
-    if (s.markers?.length) LW.createSeriesMarkers?.(ser, s.markers.sort((a, b) => a.time - b.time));
+    if (s.markers?.length) seriesMarkers(ser, s.markers.sort((a, b) => a.time - b.time));
     out.push(ser);
   }
   chart.timeScale().fitContent();
@@ -238,13 +238,13 @@ async function gsw(ctx) {
   ctx.el.append(gswBasisBar(ctx, d));
   ctx.el.append(profileBox(ctx, d));
   // Hinweis Regel vs. Buch
-  if (d.hint) ctx.el.append(html(`<p class="gsw-hint" style="margin:6px 0;padding:6px 8px;border-left:4px solid ${HINT_COLORS[d.hint.level] || '#777'};background:#111"><strong>${d.hint.level === 'due' ? 'Swap-Signal' : d.hint.level === 'ok' ? 'OK' : 'Hinweis'}:</strong> ${esc(d.hint.text)}</p>`));
+  if (d.hint) ctx.el.append(html(`<p class="gsw-hint" style="margin:6px 0;padding:6px 8px;border-left:4px solid ${themeColor(HINT_COLORS[d.hint.level] || '#777')};background:var(--tile-group)"><strong>${d.hint.level === 'due' ? 'Swap-Signal' : d.hint.level === 'ok' ? 'OK' : 'Hinweis'}:</strong> ${esc(d.hint.text)}</p>`));
   // Phasen, Datenqualität, Regeln & Schwellen: Erläuterung als eine aufklappbare Zeile, standardmäßig zu. Sichtbar
   // bleiben der Hinweis Regel vs. Buch (oben), eine Kurzfassung des Status in der Summary und Datenwarnungen.
   const nx = st.next;
   const dq = d.dataQuality || [];
   const dqWarn = dq.filter((n) => n.level === 'warn');
-  if (dqWarn.length) ctx.el.append(html(`<p class="gsw-dq-warn" style="margin:6px 0;padding:4px 8px;border-left:4px solid #ffa028;background:#111;color:#ffa028">⚠ ${esc(dqWarn.map((n) => n.text).join(' · '))} <span class="hint" style="margin:0">(Details unter „Phasen, Datenqualität, Regeln & Schwellen“)</span></p>`));
+  if (dqWarn.length) ctx.el.append(html(`<p class="gsw-dq-warn" style="margin:6px 0;padding:4px 8px;border-left:4px solid #ffa028;background:var(--tile-group);color:var(--amber)">⚠ ${esc(dqWarn.map((n) => n.text).join(' · '))} <span class="hint" style="margin:0">(Details unter „Phasen, Datenqualität, Regeln & Schwellen“)</span></p>`));
   const statusKv = kv([
     ['Phase (Regel)', `${st.phase}${st.lastSwitch ? ` seit ${deDate(st.lastSwitch.execDate)} (Signal ${deDate(st.lastSwitch.signalDate)}, ${st.lastSwitch.rule})` : ''}`],
     ['sig (Spot-Einheiten)', `${de(st.sig, 2)} = GLD/SLV ${de(st.etfRatio, 5)} × k${st.window} ${de(st.kMed, 6)}`],
@@ -328,8 +328,8 @@ async function gsw(ctx) {
 /** Hinweisbox Datenqualität (oben in GSW und GSWBT). */
 export function dataQualityBox(list) {
   const warn = list.some((n) => n.level === 'warn');
-  const box = html(`<div class="gsw-dq" style="margin:6px 0;padding:6px 8px;border-left:4px solid ${warn ? '#ffa028' : '#63a9ff'};background:#111"><strong>Datenqualität:</strong></div>`);
-  for (const n of list) box.append(html(`<div class="hint gsw-dq-${esc(n.level)}" style="margin:2px 0;${n.level === 'warn' ? 'color:#ffa028' : ''}">${n.level === 'warn' ? '⚠' : 'ℹ'} ${esc(n.text)}</div>`));
+  const box = html(`<div class="gsw-dq" style="margin:6px 0;padding:6px 8px;border-left:4px solid ${warn ? '#ffa028' : '#63a9ff'};background:var(--tile-group)"><strong>Datenqualität:</strong></div>`);
+  for (const n of list) box.append(html(`<div class="hint gsw-dq-${esc(n.level)}" style="margin:2px 0;${n.level === 'warn' ? 'color:var(--amber)' : ''}">${n.level === 'warn' ? '⚠' : 'ℹ'} ${esc(n.text)}</div>`));
   return box;
 }
 
@@ -533,7 +533,7 @@ function holdingsBox(ctx, d) {
       <label>Kurs <input name="toPrice" value="${esc(String(lastOf(toSym) ?? ''))}" inputmode="decimal" style="width:80px"></label>
       <label>Kosten %/Seite <input name="costPct" value="${esc(String(d.params.costPct))}" inputmode="decimal" style="width:50px"></label>
       <span class="gsw-preview hint" style="margin:0"></span>
-      <p class="gsw-hold-warn hint" style="margin:0;width:100%;color:#ffa028"></p>
+      <p class="gsw-hold-warn hint" style="margin:0;width:100%;color:var(--amber)"></p>
       <button type="submit">Swap ausführen</button></form>`);
     const num = (v) => Number(String(v).replace(/\s/g, '').replace(',', '.'));
     const preview = () => {
@@ -583,7 +583,7 @@ function holdingsBox(ctx, d) {
         <label>Datum <input name="sellDate" type="date" value="${todayIso()}"></label><label>Kurs <input name="sellPrice" value="${esc(String(lastOf(lot.symbol) ?? ''))}" inputmode="decimal" style="width:80px"></label>
         <label title="Leer = ganzes Lot; weniger = Teilverkauf">Stück <input name="qty" value="${esc(String(lot.qty))}" inputmode="decimal" style="width:80px"></label>
         <label title="Verkaufsgebühr absolut in ${esc(lot.currency)} (leer = 0)">Gebühr <input name="sellFees" inputmode="decimal" style="width:60px"></label>
-        <p class="gsw-hold-warn hint" style="margin:0;width:100%;color:#ffa028"></p>
+        <p class="gsw-hold-warn hint" style="margin:0;width:100%;color:var(--amber)"></p>
         <button type="submit">Verkaufen</button></form>`
       : `<form style="border:1px solid #444;padding:8px;margin:6px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><strong>Bearbeiten ${esc(lot.symbol)}</strong>
         <select name="metal"><option value="gold"${lot.metal === 'gold' ? ' selected' : ''}>Gold</option><option value="silver"${lot.metal === 'silver' ? ' selected' : ''}>Silber</option></select>

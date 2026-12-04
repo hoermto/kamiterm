@@ -7,8 +7,8 @@ import { esc, api } from "../api.js";
 import { installUpdate } from "../update-install.js";
 import { table, sect, html } from "../ui.js";
 import { FUNCS } from "./index.js";
-import { THEMES, TAPE_MODES, DEFAULT_NAME, DEFAULT_BAR, NAME_MAX, BAR_MIN, BAR_MAX, barApps, barCandidates, usageOrder } from "../prefs-core.js";
-import { getPrefs, getUsage, savePrefs, resetUsage, onPrefs } from "../prefs.js";
+import { THEMES, MODES, TAPE_MODES, DEFAULT_NAME, DEFAULT_BAR, NAME_MAX, BAR_MIN, BAR_MAX, barApps, barCandidates, usageOrder } from "../prefs-core.js";
+import { getPrefs, getUsage, savePrefs, resetUsage, onPrefs, shownMode } from "../prefs.js";
 import { EXCHANGES, DEFAULT_CLOCKS, CLOCKS_MAX, sessionState } from "../markets-core.js";
 import { TAPE_SOURCES, TAPE_HOLD, tapeItems } from "../tape-core.js";
 import { SETTINGS_TABS, SECTION_TAB, DEFAULT_TAB, TAB_STORE_KEY, pickTab, nextTab } from "../settings-tabs.js";
@@ -345,13 +345,23 @@ function render(ctx) {
     // ---- appearance ----
     theme() {
       el.append(sect("Appearance"));
+  const modes = html('<div class="tabs" role="radiogroup" aria-label="Mode"></div>');
+  for (const [id, label] of Object.entries(MODES)) {
+    const tip = id === "system" ? `Follows Windows (dark or light), switches while the terminal is open · now ${MODES[shownMode(p)]}` : `${label} background`;
+    const b = btn(label, () => p.mode !== id && save({ mode: id }), tip);
+    b.className = `tab${p.mode === id ? " on" : ""}`;
+    b.setAttribute("role", "radio");
+    b.setAttribute("aria-checked", String(p.mode === id));
+    modes.append(b);
+  }
+  el.append(row(html("<label>Mode</label>")), modes);
   const themes = html('<div class="tabs set-themes" role="radiogroup" aria-label="Colour scheme"></div>');
   for (const [id, t] of Object.entries(THEMES)) {
     const b = btn("", () => p.theme !== id && save({ theme: id }), `${t.label} accent`);
     b.className = `tab set-theme${p.theme === id ? " on" : ""}`;
     b.setAttribute("role", "radio");
     b.setAttribute("aria-checked", String(p.theme === id));
-    b.innerHTML = `<i style="background:${t.accent}"></i>${esc(t.label)}`;
+    b.innerHTML = `<i style="background:${shownMode(p) === "dark" ? t.accent : t.lt.accent}"></i>${esc(t.label)}`;
     themes.append(b);
   }
   el.append(row(html("<label>Colour scheme</label>")), themes);

@@ -131,10 +131,57 @@ const alpha = (hex, a) => {
   return m ? `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},${a})` : `rgba(255,160,40,${a})`;
 };
 
+// Series colours chosen for the black chart background that fade on white get a darker shade in the light modes
+// (SETTINGS › Mode). Every other colour stays as given.
+const LIGHT_SHADES = {
+  "#f2d21b": "--gold", "#e2ba43": "--gold", "#d4a017": "--gold",
+  "#c0c0c0": "--silver", "#e6e6e6": "--silver", "#ccc": "--silver", "#cccccc": "--silver", "#e9e9e9": "--silver",
+  "#ffa028": "--amber", "#ffbf66": "--amber-2",
+  "#777": "#6b7280", "#8c8c8c": "#6b7280", "#555": "#9aa3ad",
+  "#3ee0c5": "#0f9488", "#5aaeff": "#2f7fd8", "#63a9ff": "#2f7fd8", "#4aa3ff": "#2f7fd8",
+  "#2fd36b": "--up", "#ff4a4a": "--down", "#ff5555": "--down",
+};
+export const lightMode = () => typeof document !== "undefined" && /^(light|white)$/.test(document.documentElement.dataset.mode || "");
+/** A chart or legend colour for the mode shown now. */
+export function themeColor(c) {
+  if (typeof c !== "string" || !lightMode()) return c;
+  const to = LIGHT_SHADES[c.toLowerCase()];
+  return !to ? c : to.startsWith("--") ? css(to) || c : to;
+}
+const COLOR_KEYS = ["color", "lineColor", "topColor", "upColor", "downColor", "wickUpColor", "wickDownColor", "borderUpColor", "borderDownColor"];
+const themedOpts = (o) => {
+  if (!o || !lightMode()) return o;
+  const r = { ...o };
+  for (const k of COLOR_KEYS) if (r[k]) r[k] = themeColor(r[k]);
+  return r;
+};
+/** Markers (K/V, ex-dates, swaps) in the mode's colours; use instead of LightweightCharts.createSeriesMarkers. */
+export function seriesMarkers(series, marks = []) {
+  return window.LightweightCharts.createSeriesMarkers?.(series, marks.map((m) => (m?.color ? { ...m, color: themeColor(m.color) } : m)));
+}
+
 // Alle Charts des Terminals entstehen hier: Serien-/Preislinien-Titel stehen rechts auf der Y-Achse („Wert Titel“),
 // nie im Plotbereich, damit sie die letzten Kurse nicht verdecken (siehe chart-labels.js).
-export function createChart(host, options) {
-  return titlesOnAxis(window.LightweightCharts.createChart(host, options));
+// Hintergrund, Raster, Achsen und Schrift kommen immer aus dem Modus (CSS-Variablen), egal was der Aufrufer setzt.
+export function createChart(host, options = {}) {
+  const lay = options.layout || {};
+  const opts = {
+    ...options,
+    layout: { ...lay, background: { type: "solid", color: css("--chart-bg") || "#050505" }, textColor: css("--amber"), fontFamily: lay.fontFamily || css("--mono"), attributionLogo: false },
+    grid: { vertLines: { ...(options.grid?.vertLines || {}), color: css("--chart-grid") }, horzLines: { ...(options.grid?.horzLines || {}), color: css("--chart-grid") } },
+    rightPriceScale: { ...(options.rightPriceScale || {}), borderColor: css("--line") },
+    leftPriceScale: { ...(options.leftPriceScale || {}), borderColor: css("--line") },
+    timeScale: { ...(options.timeScale || {}), borderColor: css("--line") },
+  };
+  const chart = titlesOnAxis(window.LightweightCharts.createChart(host, opts));
+  const add = chart.addSeries.bind(chart);
+  chart.addSeries = (type, o = {}, pane) => {
+    const ser = pane === undefined ? add(type, themedOpts(o)) : add(type, themedOpts(o), pane);
+    const mkLine = ser.createPriceLine?.bind(ser);
+    if (mkLine) ser.createPriceLine = (lo = {}) => mkLine(themedOpts(lo));
+    return ser;
+  };
+  return chart;
 }
 
 // A price chart in the terminal's colours. Returns { chart, series, remove }.
@@ -259,7 +306,7 @@ export function equityChart(host, seriesList, { storeKey = "equity", height = 26
       for (const s of seriesList) {
         if (!s.data?.length) continue;
         const item = document.createElement("span");
-        item.innerHTML = `<i style="background:${s.color}"></i>${esc(s.title)}`;
+        item.innerHTML = `<i style="background:${themeColor(s.color)}"></i>${esc(s.title)}`;
         legend.append(item);
       }
       line.chart.priceScale("right").applyOptions({ mode: st.scale === "log" ? 1 : 0, autoScale: true });
@@ -291,7 +338,7 @@ export function equityChart(host, seriesList, { storeKey = "equity", height = 26
       const sum = tot.reduce((a, r) => a + r.pnl, 0);
       const pos = tot.filter((r) => r.pnl > 0).length;
       const item = document.createElement("span");
-      item.innerHTML = `<i style="background:${s.color}"></i>${esc(s.title)}: Σ ${esc(fmtPnl(sum, false))} · ${pos}/${tot.length} positiv`;
+      item.innerHTML = `<i style="background:${themeColor(s.color)}"></i>${esc(s.title)}: Σ ${esc(fmtPnl(sum, false))} · ${pos}/${tot.length} positiv`;
       legend.append(item);
     }
   };
@@ -327,7 +374,7 @@ function pnlBarsSvg(rows, { w, h, pct, unit }) {
   const muted = css("--muted") || "#8c8c8c";
   const parts = [];
   for (const t of ticks) {
-    parts.push(`<line x1="${padL}" x2="${w - padR}" y1="${y(t)}" y2="${y(t)}" stroke="${t === 0 ? "#555" : "#1c1c1c"}"/>`);
+    parts.push(`<line x1="${padL}" x2="${w - padR}" y1="${y(t)}" y2="${y(t)}" stroke="${t === 0 ? css("--muted") : css("--chart-grid")}"/>`);
     parts.push(`<text x="${padL - 6}" y="${y(t) + 4}" text-anchor="end" fill="${muted}">${esc(fmtAxis(t, pct))}</text>`);
   }
   const showVals = unit === "Y" && bw >= 20;
@@ -347,7 +394,7 @@ function pnlBarsSvg(rows, { w, h, pct, unit }) {
     const show = unit === "Y" ? i % every === 0 : periods.length <= 24 ? i % every === 0 : lab && (Number(p.slice(0, 4)) % Math.max(1, Math.ceil(every / 12)) === 0);
     if (lab && show) parts.push(`<text x="${padL + i * gw + gw / 2}" y="${h - 5}" text-anchor="middle" fill="${muted}">${esc(lab)}</text>`);
   });
-  const svg = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="P&amp;L je ${unit === "Y" ? "Jahr" : "Monat"}" style="display:block;background:#050505;font:10px ${esc(css("--mono") || "monospace")}">${parts.join("")}</svg>`;
+  const svg = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="P&amp;L je ${unit === "Y" ? "Jahr" : "Monat"}" style="display:block;background:${css("--chart-bg")};font:10px ${esc(css("--mono") || "monospace")}">${parts.join("")}</svg>`;
   const t = document.createElement("template");
   t.innerHTML = svg;
   return t.content.firstChild;

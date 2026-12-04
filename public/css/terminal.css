@@ -17,8 +17,101 @@
   --yellow: #f2d21b;
   --go: #23a447;
   --red-key: #d23a2a;
+  /* surfaces and fixed tones that change with the mode (SETTINGS › Mode); see the light blocks below */
+  --top: #000;
+  --input: #0d0d0d;
+  --input-line: #333;
+  --placeholder: #5a5a5a;
+  --row-hover: #121212;
+  --tab: #151515;
+  --key-fn: #2a2a2a;
+  --btn-line: #2c2c2c;
+  --on-accent: #000; /* text on an accent-coloured background */
+  --key: #f2d21b; /* yellow function keys */
+  --scroll: #2b2b2b;
+  --dot: #444;
+  --soft-line: #1d1d1d;
+  --tile-group: #111;
+  --chart-bg: #050505;
+  --chart-grid: #161616;
+  --gold: #f2d21b; /* series colours that need a darker shade on white */
+  --silver: #c0c0c0;
   --mono: Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
   color-scheme: dark;
+}
+/* Light grey: page light grey, panels a shade lighter, charts white. */
+:root[data-mode="light"] {
+  --bg: #e9ecef;
+  --panel: #f6f7f9;
+  --bar: #dde1e6;
+  --line: #c9cfd6;
+  --white: #1f2328;
+  --muted: #5f6b7a;
+  --up: #1a7f37;
+  --down: #c62828;
+  --blue: #1f5fbf;
+  --yellow: #8a6a00;
+  --go: #1a7f37;
+  --top: #dde1e6;
+  --input: #ffffff;
+  --input-line: #c3c9d1;
+  --placeholder: #8a94a3;
+  --row-hover: #e3e8ee;
+  --tab: #e6e9ed;
+  --key-fn: #cfd5dc;
+  --btn-line: #c3c9d1;
+  --on-accent: #fff;
+  --scroll: #b8bfc8;
+  --dot: #a0a8b2;
+  --soft-line: #d9dee4;
+  --tile-group: #dfe3e8;
+  --chart-bg: #ffffff;
+  --chart-grid: #eceff1;
+  --gold: #a07800;
+  --silver: #6b7280;
+  --amber: #b35c00;
+  --amber-2: #8a4600;
+  --amber-dim: #c98a4a;
+  --amber-bg: #fbe5cc;
+  --amber-bg2: #fdf1e4;
+  color-scheme: light;
+}
+/* White: like TradingView's light theme, panels separated by thin grey lines. */
+:root[data-mode="white"] {
+  --bg: #ffffff;
+  --panel: #ffffff;
+  --bar: #f0f3fa;
+  --line: #e0e3eb;
+  --white: #131722;
+  --muted: #787b86;
+  --up: #1a7f37;
+  --down: #c62828;
+  --blue: #1f5fbf;
+  --yellow: #8a6a00;
+  --go: #1a7f37;
+  --top: #f0f3fa;
+  --input: #ffffff;
+  --input-line: #d1d4dc;
+  --placeholder: #9598a1;
+  --row-hover: #f0f3fa;
+  --tab: #f0f3fa;
+  --key-fn: #e0e3eb;
+  --btn-line: #d1d4dc;
+  --on-accent: #fff;
+  --scroll: #c8ccd6;
+  --dot: #b2b5be;
+  --soft-line: #eef0f4;
+  --tile-group: #f0f3fa;
+  --chart-bg: #ffffff;
+  --chart-grid: #f0f3fa;
+  --gold: #a07800;
+  --silver: #6b7280;
+  --amber: #b35c00;
+  --amber-2: #8a4600;
+  --amber-dim: #c98a4a;
+  --amber-bg: #fbe5cc;
+  --amber-bg2: #fdf1e4;
+  color-scheme: light;
 }
 * {
   box-sizing: border-box;
@@ -52,7 +145,7 @@ button {
   height: 8px;
 }
 ::-webkit-scrollbar-thumb {
-  background: #2b2b2b;
+  background: var(--scroll);
   border-radius: 4px;
 }
 ::-webkit-scrollbar-track {
@@ -65,7 +158,7 @@ button {
   align-items: center;
   gap: 12px;
   padding: 6px 10px;
-  background: #000;
+  background: var(--top);
   border-bottom: 1px solid var(--line);
 }
 .brand {
@@ -76,7 +169,7 @@ button {
 }
 .logo {
   background: var(--amber);
-  color: #000;
+  color: var(--on-accent);
   font-weight: 700;
   padding: 2px 7px;
   letter-spacing: 0.08em;
@@ -100,8 +193,8 @@ button {
 .pcmd input {
   flex: 1;
   min-width: 0;
-  background: #0d0d0d;
-  border: 1px solid #333;
+  background: var(--input);
+  border: 1px solid var(--input-line);
   color: var(--white);
   font: 13px var(--mono);
   padding: 5px 8px;
@@ -114,7 +207,7 @@ button {
 }
 .gcmd input::placeholder,
 .pcmd input::placeholder {
-  color: #5a5a5a;
+  color: var(--placeholder);
   text-transform: none;
 }
 .go {
@@ -146,7 +239,7 @@ button {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #444;
+  background: var(--dot);
   flex: none;
 }
 .clocks .mk.open i {
@@ -165,7 +258,7 @@ button {
   height: 7px;
   border-radius: 50%;
   margin-right: 5px;
-  background: #444;
+  background: var(--dot);
 }
 .mk-dot.open {
   background: var(--up);
@@ -189,7 +282,7 @@ button {
   font-weight: 700;
   letter-spacing: 0.04em;
   color: #000;
-  background: var(--yellow);
+  background: var(--key);
   border-radius: 2px;
 }
 .key small {
@@ -199,7 +292,7 @@ button {
   opacity: 0.7;
 }
 .key.fn {
-  background: #2a2a2a;
+  background: var(--key-fn);
   color: var(--amber);
 }
 .key.fn:hover,
@@ -250,7 +343,7 @@ button {
 }
 .pnum {
   background: var(--amber);
-  color: #000;
+  color: var(--on-accent);
   font-weight: 700;
   padding: 0 6px;
 }
@@ -266,7 +359,7 @@ button {
 .pbtn {
   background: transparent;
   color: var(--muted);
-  border: 1px solid #2c2c2c;
+  border: 1px solid var(--btn-line);
   padding: 1px 6px;
 }
 .pbtn:hover {
@@ -279,7 +372,7 @@ button {
   align-items: baseline;
   padding: 4px 8px;
   background: var(--amber);
-  color: #000;
+  color: var(--on-accent);
   font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
@@ -382,7 +475,7 @@ table.t td.l {
   text-align: left;
 }
 table.t tr:hover td {
-  background: #121212;
+  background: var(--row-hover);
 }
 table.t tr.click {
   cursor: pointer;
@@ -439,14 +532,14 @@ table.t td.wrap {
   flex-wrap: wrap;
 }
 .tab {
-  background: #151515;
+  background: var(--tab);
   color: var(--amber);
-  border: 1px solid #2c2c2c;
+  border: 1px solid var(--btn-line);
   padding: 2px 8px;
 }
 .tab.on {
   background: var(--amber);
-  color: #000;
+  color: var(--on-accent);
 }
 .chartbox {
   position: absolute;
@@ -457,7 +550,7 @@ table.t td.wrap {
 }
 .news li {
   padding: 3px 0;
-  border-bottom: 1px dotted #1d1d1d;
+  border-bottom: 1px dotted var(--soft-line);
   list-style: none;
   display: grid;
   grid-template-columns: 72px 1fr;
@@ -491,7 +584,7 @@ table.t td.wrap {
 .suggest {
   position: fixed;
   z-index: 50;
-  background: #0d0d0d;
+  background: var(--input);
   border: 1px solid var(--amber-dim);
   max-height: 320px;
   overflow: auto;
@@ -530,7 +623,7 @@ table.t td.wrap {
   border-top: 1px solid var(--line);
   overflow: hidden;
   height: 22px;
-  background: #000;
+  background: var(--top);
 }
 .tape-run {
   display: inline-flex;
@@ -613,8 +706,8 @@ table.t td.wrap {
 }
 .wform input,
 .wform select {
-  background: #0d0d0d;
-  border: 1px solid #333;
+  background: var(--input);
+  border: 1px solid var(--input-line);
   color: var(--white);
   font: 12px var(--mono);
   padding: 3px 6px;
@@ -633,9 +726,9 @@ table.t td.wrap {
 }
 .wform button,
 .xbtn {
-  background: #2a2a2a;
+  background: var(--key-fn);
   color: var(--amber);
-  border: 1px solid #3a3a3a;
+  border: 1px solid var(--btn-line);
   padding: 2px 10px;
 }
 .xbtn {
@@ -696,7 +789,7 @@ table.t td.wrap {
   height: 10px;
   margin-right: 6px;
   vertical-align: -1px;
-  border: 1px solid #000;
+  border: 1px solid var(--line);
 }
 .set-bar .xbtn {
   margin-right: 2px;
@@ -708,7 +801,7 @@ table.t td.wrap {
 
 /* update warning next to the version (daily check, lib/updater.js) */
 .upd {
-  background: var(--yellow);
+  background: var(--key);
   color: #000;
   border: 0;
   font: 700 10px var(--mono);
@@ -751,7 +844,7 @@ button.ibtn {
   border-radius: 2px;
 }
 button.ibtn:hover {
-  color: #000;
+  color: var(--on-accent);
   background: var(--amber);
 }
 button.ibtn.del:hover {
@@ -788,7 +881,7 @@ button.ibtn.txt {
 }
 .heat-group {
   position: absolute;
-  background: #111;
+  background: var(--tile-group);
   color: var(--amber);
   font-size: 11px;
   padding: 0 4px;
@@ -817,7 +910,7 @@ button.ibtn.txt {
 }
 /* SETTINGS: Reiterleiste (Allgemein · Benachrichtigungen · Updates · Datenquellen · UI) */
 .set-tabs {
-  border-bottom: 1px solid #2c2c2c;
+  border-bottom: 1px solid var(--btn-line);
   padding-bottom: 6px;
   margin-bottom: 8px;
 }

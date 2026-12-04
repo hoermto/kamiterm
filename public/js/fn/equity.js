@@ -3,7 +3,7 @@
 // earnings estimates (EE) and analyst ratings (ANR). The maths runs on the server (lib/fn/eq-*.js, eqs.js,
 // dvd.js, ee.js, anr.js), so the numbers the tests check are the numbers on screen.
 import { api, esc, px, pct, cls, big, num, date } from "../api.js";
-import { table, kv, sect, tabs, html, lineChart, delayTag } from "../ui.js";
+import { table, kv, sect, tabs, html, lineChart, delayTag, seriesMarkers } from "../ui.js";
 import { ohlcChart } from "../ohlc-chart.js";
 import { toSecurity, parseOption, YELLOW } from "../securities.js";
 import { verdictHtml } from "./events.js";
@@ -635,7 +635,7 @@ async function renderPort(ctx) {
   const openImport = () => {
     box.innerHTML = "";
     const f = html(
-      `<div style="border:1px solid var(--line);padding:6px;margin-bottom:8px"><div class="hint">Paste the positions export from your broker (Schwab, Fidelity, Interactive Brokers, Vanguard and most others), or choose the file. It needs a symbol column and a quantity column; an average cost or cost basis column gives you P&amp;L.</div><textarea spellcheck="false" style="width:100%;height:120px;margin:6px 0;background:#0d0d0d;color:var(--white);border:1px solid #333;font:12px var(--mono)"></textarea><div class="wform"><input type="file" accept=".csv,.txt,text/csv"><button type="button" data-read>Read it</button><button type="button" data-close>Cancel</button></div><div data-preview></div></div>`,
+      `<div style="border:1px solid var(--line);padding:6px;margin-bottom:8px"><div class="hint">Paste the positions export from your broker (Schwab, Fidelity, Interactive Brokers, Vanguard and most others), or choose the file. It needs a symbol column and a quantity column; an average cost or cost basis column gives you P&amp;L.</div><textarea spellcheck="false" style="width:100%;height:120px;margin:6px 0;background:var(--input);color:var(--white);border:1px solid #333;font:12px var(--mono)"></textarea><div class="wform"><input type="file" accept=".csv,.txt,text/csv"><button type="button" data-read>Read it</button><button type="button" data-close>Cancel</button></div><div data-preview></div></div>`,
     );
     box.append(f);
     const ta = f.querySelector("textarea");
@@ -809,7 +809,7 @@ function dmovChart(ctx, d, period, host) {
     const lastIso = isoOf(bars.at(-1).time);
     if (q?.entryDate && q.entryDate <= lastIso) marks.push({ time: barOn(q.entryDate).time, position: "aboveBar", color: css("--up"), shape: "arrowDown", text: "entry" });
     marks.sort((a, b) => a.time - b.time);
-    window.LightweightCharts.createSeriesMarkers?.(series, marks);
+    seriesMarkers(series, marks);
   };
   // A new period redraws the screen in place: the previous chart (and its LIVE timer) goes first.
   ctx.dmovChart?.then((c) => c?.remove());

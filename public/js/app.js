@@ -8,7 +8,7 @@ import { parse, defaultFn, suggestions, securityQuery } from "./commands.js";
 import { alertTarget } from "./fn/alerts.js";
 import { alertBadgeState } from "./alert-badge.js";
 import { FUNCS } from "./fn/index.js";
-import { loadPrefs, countApp, onPrefs, getPrefs, getUsage } from "./prefs.js";
+import { loadPrefs, countApp, onPrefs, getPrefs, getUsage, shownMode } from "./prefs.js";
 import { barApps, barCandidates } from "./prefs-core.js";
 import { tapeItems, TAPE_HOLD } from "./tape-core.js";
 import { sessionState, sessionTitle } from "./markets-core.js";
@@ -445,6 +445,14 @@ renderKeys();
 // Re-rank only when the bar's settings change, not on every launch (keys would jump under the mouse);
 // a new launch count shows on the next start or settings change.
 let barSig = "";
+// Mode switch (SETTINGS or Windows in System mode): charts take their colours when drawn, so visible screens redraw.
+let modeShown = shownMode();
+onPrefs(() => {
+  const m = shownMode();
+  if (m === modeShown) return;
+  modeShown = m;
+  for (const p of panels) if (p.cmd && p.el.style.display !== "none") p.quietRefresh();
+});
 onPrefs((p) => {
   const sig = JSON.stringify(p.bar);
   if (sig !== barSig) { barSig = sig; renderKeys(); }

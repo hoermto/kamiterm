@@ -5,9 +5,9 @@ import { table, sect, html } from "../ui.js";
 
 const STYLE = `
 .apiscr .cmd{display:flex;gap:6px;align-items:flex-start;margin:3px 0 8px}
-.apiscr .cmd code{flex:1;min-width:0;background:#0d0d0d;border:1px solid var(--line);color:var(--white);padding:4px 6px;white-space:pre-wrap;word-break:break-all;font:inherit}
-.apiscr .cmd button{background:#151515;color:var(--amber);border:1px solid #2c2c2c;padding:3px 8px;flex:none}
-.apiscr .cmd button:hover{background:var(--amber);color:#000}
+.apiscr .cmd code{flex:1;min-width:0;background:var(--input);border:1px solid var(--line);color:var(--white);padding:4px 6px;white-space:pre-wrap;word-break:break-all;font:inherit}
+.apiscr .cmd button{background:var(--tab);color:var(--amber);border:1px solid #2c2c2c;padding:3px 8px;flex:none}
+.apiscr .cmd button:hover{background:var(--amber);color:var(--on-accent)}
 .apiscr ol{margin:2px 0 8px;padding-left:20px;color:var(--white)}
 .apiscr .para{white-space:normal}
 `;

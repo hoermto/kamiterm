@@ -274,7 +274,7 @@ function exitInfoPanel(rules) {
     ['offen seit', rules.openSince],
   ].filter(([, v]) => v).map(([k, v]) => `<tr><th style="text-align:left;vertical-align:top;padding:4px 8px">${esc(k)}</th><td style="padding:4px 8px">${esc(v)}</td></tr>`).join('');
   return html(`<details style="margin:8px 0"><summary style="cursor:pointer;font-weight:600">ℹ Exit-Methoden &amp; Rank-Schutz (Info)</summary>
-    <div style="margin-top:6px;padding:8px;border:1px solid #444;border-radius:6px;background:#111;max-width:900px">
+    <div style="margin-top:6px;padding:8px;border:1px solid #444;border-radius:6px;background:var(--tile-group);max-width:900px">
       <table style="width:100%;font-size:13px;border-collapse:collapse">${rows}${extra}</table>
     </div></details>`);
 }
@@ -354,7 +354,7 @@ function fields(ctx, values, buildCommand) {
 
 /** Walk-Forward is a user-started evaluation, not a live view mode. Progress updates in place (no panel reload). */
 function wfProgressBox(job){
-  const box=html(`<div data-wf-progress style="margin:10px 0;padding:10px;border:1px solid #444;border-radius:6px;background:#141414"></div>`);
+  const box=html(`<div data-wf-progress style="margin:10px 0;padding:10px;border:1px solid #444;border-radius:6px;background:var(--bar)"></div>`);
   const fill=()=>{
     const pctn=Math.min(100, Number(job.progress)||0);
     const st=job.status||'running';
@@ -362,7 +362,7 @@ function wfProgressBox(job){
       sect('Parameter neu bestimmen · Walk-Forward'),
       note(job.message||(st==='done'?'Fertig':'Job läuft…')),
       note(`Job ${job.id||'—'} · ${pctn}% · ${st}`),
-      html(`<div style="height:8px;background:#333;border-radius:4px;overflow:hidden;margin:6px 0"><div style="height:100%;width:${Math.max(2,pctn)}%;background:#ffa028"></div></div>`),
+      html(`<div style="height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:6px 0"><div style="height:100%;width:${Math.max(2,pctn)}%;background:var(--amber)"></div></div>`),
       note('Du startest diesen Test selbst, um die besten RSL26-Parameter zu finden. Die Rangliste und der normale Backtest bleiben bei den festen Regeln und werden währenddessen nicht neu geladen.')
     );
   };
@@ -799,7 +799,7 @@ async function rsl(ctx) {
   const today=new Date().toISOString().slice(0,10);
   const curSym=c=>c==='EUR'?'€':c==='USD'?'$':c;
   const money2=(v,c)=>Number.isFinite(v)?`${v.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})} ${curSym(c)}`:'—';
-  const pnlColor=v=>!Number.isFinite(v)?'inherit':v>0?'#2ecc71':v<0?'#ff5555':'inherit';
+  const pnlColor=v=>!Number.isFinite(v)?'inherit':v>0?'var(--up)':v<0?'var(--down)':'inherit';
   const pnlCols=(kind)=>[
     ...(kind==='open'?[{key:'_px',label:'Kurs',fmt:(_,r)=>{const x=pnlRow(r);return x.price!=null?px(x.price):'—';}},
       {key:'_val',label:'Wert',html:true,fmt:(_,r)=>{const x=pnlRow(r),q=Number(r.qty);return x.price!=null&&q>0?`<span title="Kurs × Stück · Einsatz ${money2(x.cost,x.cur)} (Kaufkurs × Stück + Gebühr)">${money2(x.price*q,x.cur)}</span>`:'—';}}]:[]),
@@ -879,7 +879,7 @@ async function rsl(ctx) {
     holdingsHost.append(addForm);
     if(pos.length) {
       const posTable=table(pos,[
-        {key:'exitSignal',label:'Exit?',html:true,fmt:(v,r)=>r.signalPending?`<span title="${esc(r.exitHint||'')}">—</span>`:v?`<b style="color:#ff5555" title="${esc(r.exitHint||'Exit-Signal')}">JA</b>`:`<span title="${esc(r.exitHint||'kein Exit-Signal')}">—</span>`},
+        {key:'exitSignal',label:'Exit?',html:true,fmt:(v,r)=>r.signalPending?`<span title="${esc(r.exitHint||'')}">—</span>`:v?`<b style="color:var(--down)" title="${esc(r.exitHint||'Exit-Signal')}">JA</b>`:`<span title="${esc(r.exitHint||'kein Exit-Signal')}">—</span>`},
         col('symbol','Ticker'),
         {key:'_spark',label:'30 Tage',html:true,sort:false,fmt:(_,r)=>{const cmd=holdingsGpCommand(r.symbol,posAll);return `<span data-h-spark="${esc(r.symbol)}" data-h-go="${esc(cmd)}" style="cursor:pointer;display:inline-block;min-width:80px;min-height:16px" title="30 Tage (Tagesschlüsse) · Klick: ${esc(cmd)}">${sparkSvg(r._spark)}</span>`;}},
         uniCol,maCol,col('buyDate','Kauf-\ndatum'),
@@ -1180,7 +1180,7 @@ function scatter(rows) {
   const points=rows.flatMap(r=>r.trail||[r]), spanX=Math.max(2,...points.map(p=>Math.abs(p.ratio-100)))*1.15,spanY=Math.max(1,...points.map(p=>Math.abs(p.momentum-100)))*1.15;
   const x=v=>300+(v-100)/spanX*250,y=v=>170-(v-100)/spanY*125;
   const trails=rows.map(r=>`<polyline points="${(r.trail||[r]).map(p=>`${x(p.ratio)},${y(p.momentum)}`).join(' ')}" fill="none" stroke="${colors[r.quadrant]}" opacity=".7"/><circle cx="${x(r.ratio)}" cy="${y(r.momentum)}" r="4" fill="${colors[r.quadrant]}"/><text x="${x(r.ratio)+5}" y="${y(r.momentum)-5}" fill="${colors[r.quadrant]}" font-size="11">${esc(r.ticker)}</text>`).join('');
-  return html(`<div><svg viewBox="0 0 600 340" role="img" aria-label="Relative rotation graph, SPX benchmark" style="width:100%;max-height:340px;background:#090909"><path d="M50 170H550 M300 30V300" stroke="#888"/><g fill="#aaa" font-size="12"><text x="55" y="30">Improving / Spring</text><text x="370" y="30">Leading / Summer</text><text x="55" y="310">Lagging / Winter</text><text x="365" y="310">Weakening / Autumn</text><text x="255" y="335">RS-Ratio →</text><text x="8" y="160" transform="rotate(-90 8 160)">RS-Momentum →</text><text x="303" y="184">100 / 100</text></g>${trails}</svg></div>`);
+  return html(`<div><svg viewBox="0 0 600 340" role="img" aria-label="Relative rotation graph, SPX benchmark" style="width:100%;max-height:340px;background:var(--chart-bg)"><path d="M50 170H550 M300 30V300" stroke="#888"/><g fill="#aaa" font-size="12"><text x="55" y="30">Improving / Spring</text><text x="370" y="30">Leading / Summer</text><text x="55" y="310">Lagging / Winter</text><text x="365" y="310">Weakening / Autumn</text><text x="255" y="335">RS-Ratio →</text><text x="8" y="160" transform="rotate(-90 8 160)">RS-Momentum →</text><text x="303" y="184">100 / 100</text></g>${trails}</svg></div>`);
 }
 async function rrg(ctx) {
   const q=keys(ctx.args);

@@ -5,6 +5,7 @@ Alle nennenswerten Änderungen am Terminal. Versionsnummer: nur in `package.json
 ## [1.9.1] – in Arbeit
 
 ### Neue Funktionen
+- **SETTINGS › UI › Mode: Dark | Light grey | White | System** (Standard Dark, gespeichert als `mode`). Light grey: Seite hellgrau, Panels heller, Charts weiß; White: wie TradingView hell. System folgt Windows hell/dunkel und schaltet live um (Dark oder Light grey). Die fünf Farbschemata haben je eine dunklere Variante für die hellen Modi (Amber → gebranntes Orange usw.). Alle Farben kommen aus CSS-Variablen; die TradingView-Charts nehmen Hintergrund, Raster, Achsen und Schrift aus dem Modus (`createChart` in `ui.js`), auf Weiß verblassende Serienfarben (Gold, Silber, Amber, Grau) bekommen dort dunklere Töne (`themeColor`, Marker über `seriesMarkers`). Offene Screens zeichnen beim Umschalten neu.
 - **OHLC-Charts (GP/GIP, FV, DMOV): Symbol und Auflösung als Wasserzeichen** im Hintergrund des Kursbereichs wie in TradingView („AAPL, 1D“, Name darunter wenn bekannt; ohne Börsenpräfix). Über den gemeinsamen Baustein `ohlc-chart.js` (Lightweight Charts `createTextWatermark`).
 
 ## [1.9.0] – 2026-11-30

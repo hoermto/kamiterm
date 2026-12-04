@@ -2,7 +2,7 @@
 // applies colour scheme and brand name, and counts app launches. A copy in localStorage lets /js/boot.js
 // paint the right colours before this module has loaded.
 import { api } from "./api.js";
-import { THEMES, DEFAULT_NAME, normalizePrefs, normalizeUsage, countRun } from "./prefs-core.js";
+import { DEFAULT_NAME, normalizePrefs, normalizeUsage, countRun, effectiveMode, themeVars } from "./prefs-core.js";
 
 const LS_PREFS = "amber.prefs";
 const LS_VARS = "amber.themeVars"; // read by boot.js
@@ -18,21 +18,24 @@ export const getPrefs = () => prefs;
 export const getUsage = () => usage;
 export function onPrefs(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 
-export function themeVars(theme) {
-  const t = THEMES[theme] || THEMES.amber;
-  return { "--amber": t.accent, "--amber-2": t.light, "--amber-dim": t.dim, "--amber-bg": t.bg, "--amber-bg2": t.bg2 };
-}
+// Windows dark/light, for mode "system". A change while the terminal is open switches live (screens redraw).
+const sysDark = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null;
+/** Mode shown right now: "dark" | "light" | "white". */
+export const shownMode = (p = prefs) => effectiveMode(p.mode, sysDark ? sysDark.matches : true);
+sysDark?.addEventListener?.("change", () => { if (prefs.mode === "system") { applyPrefs(); emit(); } });
 
 export function applyPrefs(p = prefs) {
-  const vars = themeVars(p.theme);
+  const mode = shownMode(p);
+  const vars = themeVars(p.theme, mode);
   const root = document.documentElement;
   for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
+  root.dataset.mode = mode;
   root.dataset.theme = p.theme;
   root.dataset.tape = p.tape;
   const logo = document.querySelector(".brand .logo");
   if (logo) logo.textContent = p.name;
   document.title = p.name === DEFAULT_NAME ? "Amber Terminal" : `${p.name} Terminal`;
-  lsSet(LS_VARS, { vars, name: p.name, title: document.title });
+  lsSet(LS_VARS, { vars, mode: p.mode, shown: mode, name: p.name, title: document.title });
 }
 
 export async function loadPrefs() {

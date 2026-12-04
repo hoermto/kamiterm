@@ -2,7 +2,7 @@
 // RSI, MACD), LIVE and a quote line. Used by GP/GIP (fills the panel), FV (fair-value lines on top) and DMOV
 // (ex-date markers). A screen adds its own drawing through `decorate`, called after every repaint.
 import { api, esc, px, pct, cls } from "./api.js";
-import { tabs, priceChart, html, liveTab, isLive, liveBar, tickClass, LIVE_MS, delayTag } from "./ui.js";
+import { tabs, priceChart, html, liveTab, isLive, liveBar, tickClass, LIVE_MS, delayTag, themeColor } from "./ui.js";
 import { compute } from "../lib/indicators.js";
 
 // Range → [bar size, bars shown]. 10Y on weekly bars, MAX on monthly bars.
@@ -175,7 +175,8 @@ export function watermarkLines(symbol, resolution, name = "") {
 function addWatermark(chart, lines, big) {
   const LW = window.LightweightCharts;
   if (!lines.length || !LW.createTextWatermark) return;
-  const color = "rgba(255,160,40,0.16)";
+  const a = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(getComputedStyle(document.documentElement).getPropertyValue("--amber").trim());
+  const color = a ? `rgba(${parseInt(a[1], 16)},${parseInt(a[2], 16)},${parseInt(a[3], 16)},0.16)` : "rgba(255,160,40,0.16)";
   LW.createTextWatermark(chart.panes()[0], {
     horzAlign: "center",
     vertAlign: "center",
@@ -210,7 +211,7 @@ export async function ohlcChart(ctx, host, {
     const b = document.createElement("button");
     b.className = `tab${on.includes(s.id) ? " on" : ""}`;
     b.title = `Show or hide ${s.label}`;
-    b.innerHTML = `<span style="color:${s.color}">■</span> ${esc(s.label)}`;
+    b.innerHTML = `<span style="color:${themeColor(s.color)}">■</span> ${esc(s.label)}`;
     b.onclick = () => {
       const i = on.indexOf(s.id);
       if (i >= 0) on.splice(i, 1);
