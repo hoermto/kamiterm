@@ -32,6 +32,7 @@ import { windowWatch } from "./lib/window-watch.js";
 import { registerIndicator } from "./public/lib/indicators.js";
 import { conditionFn } from "./public/lib/backtest.js";
 import { relaunchForProxy, proxyNote } from "./lib/proxy.js";
+import { withLang } from "./lib/i18n.js";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, "public");
@@ -779,7 +780,8 @@ export function start(port = START_PORT, tries = 20) {
   if (port && BAD_PORTS.has(port)) return start(port + 1, tries);
   return new Promise((resolve, reject) => {
     const server = http.createServer((req, res) => {
-      handle(req, res).catch((e) => {
+      // Language of the texts in this answer: header x-lang from the browser (public/js/api.js), else the setting.
+      withLang(req.headers["x-lang"], () => handle(req, res)).catch((e) => {
         if (!res.headersSent) send(res, 500, { error: e.message });
       });
     });

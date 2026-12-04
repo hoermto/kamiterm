@@ -3,6 +3,7 @@
 // paint the right colours before this module has loaded.
 import { api } from "./api.js";
 import { DEFAULT_NAME, normalizePrefs, normalizeUsage, countRun, effectiveMode, themeVars } from "./prefs-core.js";
+import { setLang } from "./i18n.js";
 
 const LS_PREFS = "amber.prefs";
 const LS_VARS = "amber.themeVars"; // read by boot.js
@@ -10,6 +11,7 @@ const lsGet = (k) => { try { return JSON.parse(localStorage.getItem(k) || "null"
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* blocked: server copy still counts */ } };
 
 let prefs = normalizePrefs(lsGet(LS_PREFS));
+setLang(prefs.lang); // before any screen renders: the local copy, corrected by loadPrefs
 let usage = {};
 const listeners = new Set();
 const emit = () => { for (const fn of listeners) try { fn(prefs, usage); } catch { /* one bad listener must not stop the rest */ } };
@@ -30,6 +32,7 @@ export function applyPrefs(p = prefs) {
   const root = document.documentElement;
   for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
   root.dataset.mode = mode;
+  setLang(p.lang);
   root.dataset.theme = p.theme;
   root.dataset.tape = p.tape;
   const logo = document.querySelector(".brand .logo");

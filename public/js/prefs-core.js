@@ -2,6 +2,7 @@
 // Pure functions only (no DOM, no fetch), so Node tests can load this file directly.
 import { DEFAULT_CLOCKS, normalizeClocks } from "./markets-core.js";
 import { TAPE_SOURCES, normalizeTapeLists } from "./tape-core.js";
+import { DEFAULT_LANG, normLang } from "../i18n/core.js";
 
 // Accent colour sets. Each replaces --amber (accent), --amber-2 (stronger), --amber-dim (weaker) and two background
 // tints. `lt` is the same scheme for the light modes: darker accents with enough contrast on white or light grey.
@@ -44,6 +45,7 @@ export const TAPE_MODES = Object.freeze({ scroll: "Scroll", system: "Follow Wind
 export const DEFAULT_PREFS = Object.freeze({
   theme: "amber",
   mode: "dark", // dark | light (light grey) | white | system
+  lang: DEFAULT_LANG, // de | en (public/i18n)
   name: DEFAULT_NAME,
   tape: "scroll",
   tapeSource: "standard", // Laufband-Inhalt: "standard" oder "watch" (gewählte W-Listen, tape-core.js)
@@ -69,6 +71,7 @@ export function normalizePrefs(raw) {
   return {
     theme: Object.hasOwn(THEMES, r.theme) ? r.theme : DEFAULT_PREFS.theme,
     mode: Object.hasOwn(MODES, r.mode) ? r.mode : DEFAULT_PREFS.mode,
+    lang: normLang(r.lang),
     name,
     tape: Object.hasOwn(TAPE_MODES, r.tape) ? r.tape : DEFAULT_PREFS.tape,
     tapeSource: Object.hasOwn(TAPE_SOURCES, r.tapeSource) ? r.tapeSource : DEFAULT_PREFS.tapeSource,

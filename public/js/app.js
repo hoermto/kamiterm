@@ -446,11 +446,13 @@ renderKeys();
 // a new launch count shows on the next start or settings change.
 let barSig = "";
 // Mode switch (SETTINGS or Windows in System mode): charts take their colours when drawn, so visible screens redraw.
-let modeShown = shownMode();
-onPrefs(() => {
+// A language switch redraws them too (texts are made when a screen renders).
+let modeShown = shownMode(), langShown = getPrefs().lang;
+onPrefs((p) => {
   const m = shownMode();
-  if (m === modeShown) return;
+  if (m === modeShown && p.lang === langShown) return;
   modeShown = m;
+  langShown = p.lang;
   for (const p of panels) if (p.cmd && p.el.style.display !== "none") p.quietRefresh();
 });
 onPrefs((p) => {

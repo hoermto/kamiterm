@@ -9,6 +9,8 @@ import { table, sect, html } from "../ui.js";
 import { FUNCS } from "./index.js";
 import { THEMES, MODES, TAPE_MODES, DEFAULT_NAME, DEFAULT_BAR, NAME_MAX, BAR_MIN, BAR_MAX, barApps, barCandidates, usageOrder } from "../prefs-core.js";
 import { getPrefs, getUsage, savePrefs, resetUsage, onPrefs, shownMode } from "../prefs.js";
+import { LANGS } from "../../i18n/core.js";
+import { t } from "../i18n.js";
 import { EXCHANGES, DEFAULT_CLOCKS, CLOCKS_MAX, sessionState } from "../markets-core.js";
 import { TAPE_SOURCES, TAPE_HOLD, tapeItems } from "../tape-core.js";
 import { SETTINGS_TABS, SECTION_TAB, DEFAULT_TAB, TAB_STORE_KEY, pickTab, nextTab } from "../settings-tabs.js";
@@ -345,6 +347,15 @@ function render(ctx) {
     // ---- appearance ----
     theme() {
       el.append(sect("Appearance"));
+  const langs = html(`<div class="tabs" role="radiogroup" aria-label="${esc(t("Language"))}"></div>`);
+  for (const [id, label] of Object.entries(LANGS)) {
+    const b = btn(label, () => p.lang !== id && save({ lang: id }), label);
+    b.className = `tab${p.lang === id ? " on" : ""}`;
+    b.setAttribute("role", "radio");
+    b.setAttribute("aria-checked", String(p.lang === id));
+    langs.append(b);
+  }
+  el.append(row(html(`<label>${esc(t("Language"))}</label>`)), langs);
   const modes = html('<div class="tabs" role="radiogroup" aria-label="Mode"></div>');
   for (const [id, label] of Object.entries(MODES)) {
     const tip = id === "system" ? `Follows Windows (dark or light), switches while the terminal is open · now ${MODES[shownMode(p)]}` : `${label} background`;

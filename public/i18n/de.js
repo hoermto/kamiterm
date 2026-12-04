@@ -1,0 +1,4 @@
+// German texts, keyed by the English text in the code (public/i18n/core.js). One part per area, merged here.
+import shell from "./de/shell.js";
+
+export default Object.freeze({ ...shell });

@@ -1,11 +1,13 @@
 // Talking to the local server, and the number and date formats every screen shares.
+import { lang } from "./i18n.js";
 
 async function req(method, url, body) {
   const r = await fetch(url, {
     method,
+    // x-lang: texts from the server (notes, hints, errors) come in the language set in SETTINGS
     headers: body
-      ? { "Content-Type": "application/json", "x-qt": "1" }
-      : { "x-qt": "1" },
+      ? { "Content-Type": "application/json", "x-qt": "1", "x-lang": lang() }
+      : { "x-qt": "1", "x-lang": lang() },
     body: body ? JSON.stringify(body) : undefined,
   });
   const text = await r.text();
