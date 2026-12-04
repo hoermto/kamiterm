@@ -3,5 +3,6 @@ import shell from "./de/shell.js";
 import funcs from "./de/funcs.js";
 import screens from "./de/screens.js";
 import kamikaze from "./de/kamikaze.js";
+import alerts from "./de/alerts.js";
 
-export default Object.freeze({ ...kamikaze, ...screens, ...funcs, ...shell });
+export default Object.freeze({ ...alerts, ...kamikaze, ...screens, ...funcs, ...shell });

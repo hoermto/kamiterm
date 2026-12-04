@@ -1,0 +1,23 @@
+// German texts: alerts. Key = the English text in the code (public/i18n/core.js).
+export default {
+  "Reset all alerts": "Alle Alarme zurücksetzen",
+  "is above": "liegt über",
+  "is below": "liegt unter",
+  "is at or above": "liegt auf oder über",
+  "is at or below": "liegt auf oder unter",
+  "crosses above": "kreuzt nach oben",
+  "crosses below": "kreuzt nach unten",
+  "crosses": "kreuzt",
+  "your drawn line": "deine gezeichnete Linie",
+  "or": "oder",
+  "and": "und",
+  "An alert needs a symbol": "Ein Alarm braucht ein Symbol",
+  "An alert can have up to 5 conditions": "Ein Alarm kann bis zu 5 Bedingungen haben",
+  "Webhook must be an http(s) URL": "Webhook muss eine http(s)-URL sein",
+  "An alert needs something to compare against": "Ein Alarm braucht etwas zum Vergleichen",
+  "Send the alert as a JSON object": "Den Alarm als JSON-Objekt senden",
+  "No such alert": "Diesen Alarm gibt es nicht",
+  "match must be \"all\" or \"any\"": "match muss \"all\" oder \"any\" sein",
+  "Unknown operator \"{op}\". Use one of {list}": "Unbekannter Operator \"{op}\". Einer von {list}",
+  "Webhook returned HTTP {s}": "Webhook antwortete HTTP {s}",
+};

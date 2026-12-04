@@ -2,5 +2,6 @@
 // One part per area, merged here.
 import rsl from "./en/rsl.js";
 import gsw from "./en/gsw.js";
+import alerts from "./en/alerts.js";
 
-export default Object.freeze({ ...gsw, ...rsl });
+export default Object.freeze({ ...alerts, ...gsw, ...rsl });
