@@ -5,7 +5,10 @@ Alle nennenswerten Änderungen am Terminal. Versionsnummer: nur in `package.json
 ## [1.9.1] – in Arbeit
 
 ### Neue Funktionen
-- **Sprache: GSW großteils zweisprachig:** Kopf, Signal-Basis, Phasen/Regeln & Schwellen, Charts mit Legenden, Holdings-Spalten, Swap-Knöpfe, Profil-Knöpfe und Hinweise; Datumsformat nach Sprache. Noch deutsch: Profilfeld-Texte, Kauf- und Historien-Formular, GSWBT und die Texte vom GSW-Server (Hinweis Regel vs. Buch, Signal/Aktion je Lot).
+- **Sprache: SETTINGS zweisprachig** (alle Reiter: Allgemein, Benachrichtigungen, Updates, Datenquellen, UI mit Modus, Farbschema, Laufband, Börsenuhren, obere Leiste und App-Nutzung).
+- **Sprache: ALERTS und Alarmtexte zweisprachig:** Liste, Filter, Quittieren, Reset; Status-Alarme (GSW Swap fällig/gebucht/entfallen, RSL Verkaufssignal, neuer Kauf-Kandidat), Kursalarm-Beschreibung, Fehler von Mail/Telegram und die Meldungen des RSL-Buchs. Ein Alarm behält die Sprache, in der er entstand (ohne Anfrage: die gespeicherte Einstellung); die Sprünge aus der Liste erkennen beide Sprachen.
+- **Sprache: DMOV, DSCAN, FV und FVSCAN zweisprachig** samt Urteil (aussichtsreich/gemischt/…), Buy-Write-Gründen, Notizen vom Server, Strategien, Vorauswahlen, weiteren Filtern und Anleitung.
+- **Sprache: GSW und GSWBT zweisprachig:** Kopf, Signal-Basis, Phasen/Regeln & Schwellen, Charts, Holdings, Profilfelder, Kauf-, Verkaufs- und Swap-Formulare, Historie, GSWBT (Formular, Grid, Walk-Forward, OOS, Kennzahlen, Steuerhinweis) sowie die Texte vom GSW-Server (Hinweis Regel vs. Buch, Signal/Aktion je Lot, Schwellen, Fehler, Paar-Hinweise). Datum in Englisch als ISO.
 - **Sprache: RSLBT, MPUT und RRG zweisprachig** (Formular, Walk-Forward, Ergebnis, Married-Put-Tabelle, Sektorrotation).
 - **DES › Kurschart:** unter dem Profil der GP-Chart als eigener Abschnitt (gleicher Baustein: Zeiträume, Kerzen/Linie, Studien, LIVE, Wasserzeichen; Standard 1Y).
 - **SETTINGS in der App-Leiste:** zählt wie jede andere App (Auto-Rangfolge nach Nutzung, in der eigenen Leiste wählbar); der ⚙-Knopf bleibt zusätzlich.
