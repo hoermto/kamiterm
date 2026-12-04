@@ -219,6 +219,8 @@ test("analyse: two loss years in ten mark the earnings erratic; no 5-year CAGR f
 
 test("FVSCAN more filters: set thresholds combine with the preset, missing values fail, flags", async () => {
   const { customTest, cleanCustom, customText } = await import("../public/js/fn/fv.js");
+  const { setLang } = await import("../public/js/i18n.js");
+  setLang("en"); // the filter text is checked in English
   const rows = [
     { t: "KO", yieldPct: 3, paidYears: 50, raisedYears: 55, roe: 40, financial: false },
     { t: "BAC", yieldPct: 2.3, paidYears: 40, raisedYears: 5, roe: 10, financial: true },

@@ -8,14 +8,15 @@ import { table, sortRows, sect, tabs, html } from "../ui.js";
 import { ohlcChart } from "../ohlc-chart.js";
 import { watchButtons } from "./workspace.js";
 import { yahooWords } from "../securities.js";
+import { t } from "../i18n.js";
 
 const finite = (v) => typeof v === "number" && Number.isFinite(v);
 const FV_RANGES = ["1Y", "5Y", "10Y", "MAX"];
 const BASES = ["EPS", "FCF", "OE"];
 const BASIS_TIPS = { EPS: "Earnings per share (GAAP, diluted)", FCF: "Free cash flow per share", OE: "Owner earnings: free cash flow minus stock-based pay, per share" };
-const sgn = (v, d = 1) => (finite(v) ? `${v > 0 ? "+" : ""}${v.toFixed(d)}%` : "—");
-const p1 = (v, d = 1) => (finite(v) ? `${v.toFixed(d)}%` : "—");
-const x1 = (v, d = 1) => (finite(v) ? `${v.toFixed(d)}x` : "—");
+const sgn = (v, d = 1) => (finite(v) ? `${v > 0 ? "+" : ""}${num(v, d)}%` : "—");
+const p1 = (v, d = 1) => (finite(v) ? `${num(v, d)}%` : "—");
+const x1 = (v, d = 1) => (finite(v) ? `${num(v, d)}x` : "—");
 // Price against a value: below is cheap (green), above dear (red).
 const vsCls = (v) => (finite(v) ? (v <= -10 ? "up" : v > 10 ? "down" : "amber") : "");
 const retCls = (v) => (finite(v) ? (v >= 10 ? "up" : v < 5 ? "down" : "amber") : "");
@@ -33,12 +34,12 @@ function grid(rows) {
   el.className = "kv";
   el.innerHTML = rows
     .filter(Boolean)
-    .map(([k, v, c = "", tip = ""]) => `<div class="k"${tip ? ` title="${esc(tip)}"` : ""}>${esc(k)}</div><div class="v ${c}"${tip ? ` title="${esc(tip)}"` : ""}>${v}</div>`)
+    .map(([k, v, c = "", tip = ""]) => `<div class="k"${tip ? ` title="${esc(t(tip))}"` : ""}>${esc(t(k))}</div><div class="v ${c}"${tip ? ` title="${esc(t(tip))}"` : ""}>${v}</div>`)
     .join("");
   return el;
 }
 const money = (v, cur) => (finite(v) ? `${px(v)} ${esc(cur || "")}` : "—");
-const vsTxt = (v) => (finite(v) ? ` <span class="${vsCls(v)}">(price ${sgn(v)})</span>` : "");
+const vsTxt = (v) => (finite(v) ? ` <span class="${vsCls(v)}">(${t("price")} ${sgn(v)})</span>` : "");
 
 // ---------------- FV ----------------
 async function fv(ctx) {
@@ -46,50 +47,50 @@ async function fv(ctx) {
   const k = keys(ctx.args);
   const basis = ctx.args.map((a) => String(a).toUpperCase()).find((a) => BASES.includes(a)) || k.basis?.toUpperCase() || saved.basis || "EPS";
   const pe = Number(k.pe || saved.pe || 15);
-  ctx.el.replaceChildren(html(`<p class="hint">Loading annual figures, prices and dividends (the first time for a stock takes a few seconds)…</p>`));
+  ctx.el.replaceChildren(html(`<p class="hint">${t("Loading annual figures, prices and dividends (the first time for a stock takes a few seconds)…")}</p>`));
   const d = await api.fn("fv", { symbol: ctx.sec.id, basis, pe });
   if (!ctx.live()) return;
   // SEC company facts only for US stocks (or when SEC was asked and failed)
-  ctx.usesSec?.(d.dataSource === "sec" || d.notes?.some((n) => /^SEC did not answer/.test(n)) || !/\.[A-Z]{1,3}$/.test(d.symbol));
+  ctx.usesSec?.(d.dataSource === "sec" || d.notes?.some((n) => /^SEC (did not answer|antwortete nicht)/.test(n)) || !/\.[A-Z]{1,3}$/.test(d.symbol));
   // Chart range of the price chart (1Y, 5Y, 10Y, MAX), saved with basis and P/E.
   let chartRange = FV_RANGES.includes(saved.chartRange) ? saved.chartRange : "10Y";
   saveSettings("FV", { basis, pe, chartRange });
   const cur = d.currency;
   const go = (b, p) => ctx.go(`${ctx.sec.id} FV ${b}${p !== 15 ? ` PE=${p}` : ""}`);
 
-  const head = html(`<p><b>${esc(d.name)}</b> · ${money(d.price, cur)} · <span class="${VALUE_CLS[d.value.level] || ""}">${esc(d.value.label)}</span>
-    <span class="dim">· ${d.dataSource === "sec" ? `SEC 10-K, ${d.years} years` : `Yahoo, ${d.years} years`}${d.profile?.sector ? ` · ${esc(d.profile.sector)}${d.profile.industry ? ` / ${esc(d.profile.industry)}` : ""}` : ""}${d.lastYear ? ` · last fiscal year ${esc(d.lastYear)}` : ""}</span></p>`);
+  const head = html(`<p><b>${esc(d.name)}</b> · ${money(d.price, cur)} · <span class="${VALUE_CLS[d.value.level] || ""}">${esc(t(d.value.label || ""))}</span>
+    <span class="dim">· ${d.dataSource === "sec" ? `SEC 10-K, ${t("{n} years", { n: d.years })}` : `Yahoo, ${t("{n} years", { n: d.years })}`}${d.profile?.sector ? ` · ${esc(d.profile.sector)}${d.profile.industry ? ` / ${esc(d.profile.industry)}` : ""}` : ""}${d.lastYear ? ` · ${t("last fiscal year {y}", { y: esc(d.lastYear) })}` : ""}</span></p>`);
   const bar = tabs(BASES, basis, (b) => go(b, pe));
-  for (const b of bar.children) b.title = BASIS_TIPS[b.textContent];
-  const peForm = html(`<form class="wform" autocomplete="off" style="display:inline-flex;margin-left:12px"><label>Fair P/E <input name="pe" type="number" min="5" max="40" step="0.5" style="width:56px" value="${esc(pe)}"></label><button type="submit">Apply</button> <button type="button" data-gp>Price chart (GP)</button></form>`);
+  for (const b of bar.children) b.title = t(BASIS_TIPS[b.textContent]);
+  const peForm = html(`<form class="wform" autocomplete="off" style="display:inline-flex;margin-left:12px"><label>${t("Fair P/E")} <input name="pe" type="number" min="5" max="40" step="0.5" style="width:56px" value="${esc(pe)}"></label><button type="submit">${t("Apply")}</button> <button type="button" data-gp>${t("Price chart (GP)")}</button></form>`);
   peForm.onsubmit = (e) => { e.preventDefault(); go(basis, Number(new FormData(peForm).get("pe")) || 15); };
   peForm.querySelector("[data-gp]").onclick = () => ctx.go(`${ctx.sec.id} GP`);
   const barRow = html(`<div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"></div>`);
   barRow.append(bar, peForm);
   ctx.el.replaceChildren(head, barRow);
   const notes = [...(d.notes || [])];
-  if (d.erratic) notes.push(`Erratic earnings: ${d.losses} loss years in the last 10. Fair values and the expected return say little here (FVSCAN leaves it out of the ranking)`);
-  if (d.oneOff) notes.push(`TTM EPS ${px(d.ttm)} is more than 1.3 times what analysts expect for next year: probably a one-off gain, so the valuation uses next year's ${px(d.now)}`);
+  if (d.erratic) notes.push(t("Erratic earnings: {n} loss years in the last 10. Fair values and the expected return say little here (FVSCAN leaves it out of the ranking)", { n: d.losses }));
+  if (d.oneOff) notes.push(t("TTM EPS {ttm} is more than 1.3 times what analysts expect for next year: probably a one-off gain, so the valuation uses next year's {now}", { ttm: px(d.ttm), now: px(d.now) }));
   for (const n of notes) ctx.el.append(html(`<p class="hint amber">${esc(n)}</p>`));
 
   // --- valuation ---
-  const t = d.profile?.target;
-  const unit = basis === "EPS" ? "P/E" : basis === "FCF" ? "P/FCF" : "P/OE";
-  ctx.el.append(sect(`Valuation · ${d.basisLabel}`), grid([
-    [`${basis} now`, money(d.now, cur), "", d.oneOff ? "Analysts' EPS for next year (TTM looks like a one-off)" : basis === "EPS" && d.dataSource === "sec" ? "Trailing 12 months (Yahoo)" : "Last fiscal year"],
-    [`${unit} now`, x1(d.currentPe), "", `Price over ${basis} now`],
-    [`Fair value (${unit} ${d.pe})`, `${money(d.fairValue, cur)}${vsTxt(d.vsFairPct)}`, "", `${basis} now x ${d.pe}`],
-    [`Normal ${unit}`, `${x1(d.normalPe)} <span class="dim">median of ${d.normalMonths} months since ${esc(d.normalFrom || "—")}</span>`, "", "Each month: price over the last annual value published by then"],
-    ["Value at normal", `${money(d.normalValue, cur)}${vsTxt(d.vsNormalPct)}`, "", `${basis} now x normal ${unit}`],
-    d.fairValueForward != null && [`Forward fair value`, `${money(d.fairValueForward, cur)}${vsTxt(d.vsForwardPct)}`, "", `Analysts' EPS for next year x ${d.pe}`],
-    d.yieldTheory && ["Yield theory", `${money(d.yieldTheory.fairValue, cur)}${vsTxt(d.yieldTheory.vsPct)} <span class="dim">at the ${d.yieldTheory.avgYieldPct.toFixed(2)}% average yield of ${Math.round(d.yieldTheory.months / 12)} years</span>`, "", "Today's dividend over the stock's average dividend yield"],
-    t?.mean != null && ["Analysts' target", `${money(t.mean, cur)} <span class="dim">(${px(t.low)}-${px(t.high)}, ${t.analysts ?? "?"} analysts${t.key ? `, ${esc(t.key)}` : ""})</span>`, ""],
-    d.earningsYield != null && ["Earnings yield", `${p1(d.earningsYield, 2)}${d.bondYield != null ? ` <span class="${d.yieldGap >= 0 ? "up" : "down"}">vs 10-year Treasury ${p1(d.bondYield, 2)} (${sgn(d.yieldGap, 2)})</span>` : ""}`, "", "Earnings over price. Below the bond yield, the stock pays for growth that has to come"],
+  const tg = d.profile?.target;
+  const unit = basis === "EPS" ? t("P/E") : basis === "FCF" ? t("P/FCF") : t("P/OE");
+  ctx.el.append(sect(`${t("Valuation")} · ${t(d.basisLabel || "")}`), grid([
+    [t("{b} now", { b: basis }), money(d.now, cur), "", d.oneOff ? "Analysts' EPS for next year (TTM looks like a one-off)" : basis === "EPS" && d.dataSource === "sec" ? "Trailing 12 months (Yahoo)" : "Last fiscal year"],
+    [t("{b} now", { b: unit }), x1(d.currentPe), "", t("Price over {b} now", { b: basis })],
+    [t("Fair value ({u} {pe})", { u: unit, pe: d.pe }), `${money(d.fairValue, cur)}${vsTxt(d.vsFairPct)}`, "", t("{b} now x {pe}", { b: basis, pe: d.pe })],
+    [t("Normal {u}", { u: unit }), `${x1(d.normalPe)} <span class="dim">${t("median of {n} months since {d}", { n: d.normalMonths, d: esc(d.normalFrom || "—") })}</span>`, "", "Each month: price over the last annual value published by then"],
+    ["Value at normal", `${money(d.normalValue, cur)}${vsTxt(d.vsNormalPct)}`, "", t("{b} now x normal {u}", { b: basis, u: unit })],
+    d.fairValueForward != null && ["Forward fair value", `${money(d.fairValueForward, cur)}${vsTxt(d.vsForwardPct)}`, "", t("Analysts' EPS for next year x {pe}", { pe: d.pe })],
+    d.yieldTheory && ["Yield theory", `${money(d.yieldTheory.fairValue, cur)}${vsTxt(d.yieldTheory.vsPct)} <span class="dim">${t("at the {p}% average yield of {n} years", { p: num(d.yieldTheory.avgYieldPct, 2), n: Math.round(d.yieldTheory.months / 12) })}</span>`, "", "Today's dividend over the stock's average dividend yield"],
+    tg?.mean != null && ["Analysts' target", `${money(tg.mean, cur)} <span class="dim">(${px(tg.low)}-${px(tg.high)}, ${t("{n} analysts", { n: tg.analysts ?? "?" })}${tg.key ? `, ${esc(tg.key)}` : ""})</span>`, ""],
+    d.earningsYield != null && ["Earnings yield", `${p1(d.earningsYield, 2)}${d.bondYield != null ? ` <span class="${d.yieldGap >= 0 ? "up" : "down"}">${t("vs 10-year Treasury {y} ({g})", { y: p1(d.bondYield, 2), g: sgn(d.yieldGap, 2) })}</span>` : ""}`, "", "Earnings over price. Below the bond yield, the stock pays for growth that has to come"],
   ]));
 
   // --- chart: the shared OHLC chart (ranges, candles/line, studies) with the value lines on top ---
   const host = html(`<div data-fv-chart></div>`);
-  ctx.el.append(host, html(`<p class="hint">Price · <span class="up">Fair value (${unit} ${d.pe})</span> · <span style="color:#5aa9ff">Value at the normal ${unit} (${x1(d.normalPe)})</span>. Value lines monthly, with the annual figures as published at the time${d.lines.length ? ` (from ${esc(d.lines[0].iso || new Date(d.lines[0].time * 1000).toISOString().slice(0, 10))})` : ", none for this stock"}.</p>`));
+  ctx.el.append(host, html(`<p class="hint">${t("Price")} · <span class="up">${t("Fair value ({u} {pe})", { u: unit, pe: d.pe })}</span> · <span style="color:#5aa9ff">${t("Value at the normal {u} ({pe})", { u: unit, pe: x1(d.normalPe) })}</span>. ${t("Value lines monthly, with the annual figures as published at the time")}${d.lines.length ? ` (${t("from {d}", { d: esc(d.lines[0].iso || new Date(d.lines[0].time * 1000).toISOString().slice(0, 10)) })})` : `, ${t("none for this stock")}`}.</p>`));
   const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   // Step lines over the visible bars: the value in force at the first bar, then each month, held to the last bar.
   const valueLine = (chart, f, color, title, vis) => {
@@ -113,93 +114,93 @@ async function fv(ctx) {
     tools: [],
     decorate: (chart, series, { vis }) => {
       if (!vis.length || !d.lines.length) return;
-      valueLine(chart, "fair", css("--up"), "Fair", vis);
-      valueLine(chart, "normal", "#5aa9ff", "Normal", vis);
+      valueLine(chart, "fair", css("--up"), t("Fair"), vis);
+      valueLine(chart, "normal", "#5aa9ff", t("Normal"), vis);
     },
     onRange: (r) => {
       if (r === chartRange) return;
       chartRange = r;
       saveSettings("FV", { basis, pe, chartRange });
     },
-  }).catch((e) => host.replaceChildren(html(`<p class="hint">Price chart not available: ${esc(e.message)}</p>`)));
+  }).catch((e) => host.replaceChildren(html(`<p class="hint">${esc(t("Price chart not available: {msg}", { msg: e.message }))}</p>`)));
 
   // --- expected return ---
   const g = d.growth;
-  ctx.el.append(sect("Expected return over 5 years"), grid([
-    ["Growth used", `${p1(g.g)} <span class="dim">${esc(g.source || "no growth rate")}${finite(g.raw) && Math.abs(g.raw - g.g) > 0.05 ? `, ${p1(g.raw)} capped` : ""}</span>`, "", "Capped at -10% and +25% a year"],
-    ["At the normal P/E", `<span class="${retCls(d.expectedReturn)}">${p1(d.expectedReturn)} a year</span> <span class="dim">exit ${unit} ${x1(d.exitPe)}${d.shortHistory ? ", short history: no re-rating upward" : ""}</span>`, "", "Growth, the multiple moving to the normal one (at most 30), dividends growing with earnings"],
-    ["At the fair P/E", `<span class="${retCls(d.expectedReturnAtFair)}">${p1(d.expectedReturnAtFair)} a year</span> <span class="dim">exit ${unit} ${d.pe}</span>`],
-    d.expectedReturnAnalysts != null && ["With analysts' growth", `<span class="${retCls(d.expectedReturnAnalysts)}">${p1(d.expectedReturnAnalysts)} a year</span> <span class="dim">next year ${p1(g.analysts)}, then 6%</span>`],
-    ["PEG", finite(d.peg) ? d.peg.toFixed(2) : "—", d.peg != null && d.peg <= 1.5 ? "up" : "", `${unit} over the growth used`],
-    [`${basis} growth`, `fit ${p1(g.regression)} · 5 years ${p1(g.cagr5)} · 10 years ${p1(g.cagr10)}`, "", "Fit: median growth between every pair of the last 10 years, so one odd year does not tilt it"],
-    ["Revenue growth", `5 years ${p1(d.quality.revGrowth5)} · 10 years ${p1(d.quality.revGrowth10)}`],
+  ctx.el.append(sect(t("Expected return over 5 years")), grid([
+    ["Growth used", `${p1(g.g)} <span class="dim">${esc(t(g.source || "no growth rate"))}${finite(g.raw) && Math.abs(g.raw - g.g) > 0.05 ? `, ${t("{p} capped", { p: p1(g.raw) })}` : ""}</span>`, "", "Capped at -10% and +25% a year"],
+    ["At the normal P/E", `<span class="${retCls(d.expectedReturn)}">${t("{p} a year", { p: p1(d.expectedReturn) })}</span> <span class="dim">${t("exit {u} {pe}", { u: unit, pe: x1(d.exitPe) })}${d.shortHistory ? `, ${t("short history: no re-rating upward")}` : ""}</span>`, "", "Growth, the multiple moving to the normal one (at most 30), dividends growing with earnings"],
+    ["At the fair P/E", `<span class="${retCls(d.expectedReturnAtFair)}">${t("{p} a year", { p: p1(d.expectedReturnAtFair) })}</span> <span class="dim">${t("exit {u} {pe}", { u: unit, pe: d.pe })}</span>`],
+    d.expectedReturnAnalysts != null && ["With analysts' growth", `<span class="${retCls(d.expectedReturnAnalysts)}">${t("{p} a year", { p: p1(d.expectedReturnAnalysts) })}</span> <span class="dim">${t("next year {p}, then 6%", { p: p1(g.analysts) })}</span>`],
+    ["PEG", finite(d.peg) ? num(d.peg, 2) : "—", d.peg != null && d.peg <= 1.5 ? "up" : "", t("{u} over the growth used", { u: unit })],
+    [t("{b} growth", { b: basis }), t("fit {f} · 5 years {a} · 10 years {b}", { f: p1(g.regression), a: p1(g.cagr5), b: p1(g.cagr10) }), "", "Fit: median growth between every pair of the last 10 years, so one odd year does not tilt it"],
+    ["Revenue growth", t("5 years {a} · 10 years {b}", { a: p1(d.quality.revGrowth5), b: p1(d.quality.revGrowth10) })],
   ]));
 
   // --- quality ---
   const q = d.quality;
   const pf = q.piotroski;
-  ctx.el.append(sect(`Quality · fiscal year to ${q.fiscalYearEnd || "—"}`), grid([
+  ctx.el.append(sect(t("Quality · fiscal year to {d}", { d: q.fiscalYearEnd || "—" })), grid([
     ["Return on equity", p1(q.roePct), q.roePct >= 15 ? "up" : ""],
     ["Return on invested capital", p1(q.roicPct), q.roicPct >= 12 ? "up" : "", "Operating income after tax over equity plus debt minus cash"],
     ["Return on assets", p1(q.roaPct)],
-    ["Margins", `gross ${p1(q.grossMarginPct)} · operating ${p1(q.opMarginPct)} · net ${p1(q.netMarginPct)}`],
+    ["Margins", t("gross {g} · operating {o} · net {n}", { g: p1(q.grossMarginPct), o: p1(q.opMarginPct), n: p1(q.netMarginPct) })],
     ["Debt / capital", p1(q.debtToCapitalPct), q.debtToCapitalPct <= 50 ? "up" : q.debtToCapitalPct > 70 ? "down" : ""],
     ["Net debt / EBITDA", x1(q.netDebtEbitda), q.netDebtEbitda > 3 ? "down" : ""],
     ["Interest cover", x1(q.interestCover), q.interestCover != null && q.interestCover < 3 ? "down" : ""],
-    ["Current ratio", finite(q.currentRatio) ? q.currentRatio.toFixed(2) : "—"],
-    pf && ["Piotroski F-score", `${pf.score} of 9 <span class="dim">${pf.criteria.map((c) => `${c.ok == null ? "?" : c.ok ? "✓" : "✗"} ${esc(c.name)}`).join(" · ")}</span>`, pf.score >= 7 ? "up" : pf.score <= 3 ? "down" : ""],
-    d.altman && ["Altman Z", `${d.altman.z.toFixed(2)} <span class="dim">${esc(d.altman.zone)}</span>`, d.altman.zone === "safe" ? "up" : d.altman.zone === "distress" ? "down" : "amber", "Above 3 safe, below 1.8 distress (industrial companies)"],
+    ["Current ratio", finite(q.currentRatio) ? num(q.currentRatio, 2) : "—"],
+    pf && ["Piotroski F-score", `${t("{n} of 9", { n: pf.score })} <span class="dim">${pf.criteria.map((c) => `${c.ok == null ? "?" : c.ok ? "✓" : "✗"} ${esc(t(c.name))}`).join(" · ")}</span>`, pf.score >= 7 ? "up" : pf.score <= 3 ? "down" : ""],
+    d.altman && ["Altman Z", `${num(d.altman.z, 2)} <span class="dim">${esc(t(d.altman.zone))}</span>`, d.altman.zone === "safe" ? "up" : d.altman.zone === "distress" ? "down" : "amber", "Above 3 safe, below 1.8 distress (industrial companies)"],
   ]));
 
   // --- dividend ---
   const dv = d.dividend;
   if (dv.annual || dv.paidYears) {
-    ctx.el.append(sect("Dividend"), grid([
-      ["Annual dividend", `${money(dv.annual, cur)} <span class="dim">${dv.payments12} payments in 12 months</span>`],
+    ctx.el.append(sect(t("Dividend")), grid([
+      ["Annual dividend", `${money(dv.annual, cur)} <span class="dim">${t("{n} payments in 12 months", { n: dv.payments12 })}</span>`],
       ["Yield", p1(dv.yieldPct, 2)],
-      ["Paid / raised", `${dv.paidYears} years paid · ${dv.raisedYears} years raised${dv.category ? ` · <span class="up">${esc(dv.category)}</span>` : ""}`, "", "Raised: the highest regular payment of each calendar year above the year before. Champion 25+, Contender 10-24, Challenger 5-9"],
-      ["Dividend growth", `5 years ${p1(dv.growth5)} · 10 years ${p1(dv.growth10)}`],
-      ["Payout", `of earnings ${p1(q.payoutPct)} · of free cash flow ${p1(q.fcfPayoutPct)}`, q.fcfPayoutPct > 100 ? "down" : ""],
+      ["Paid / raised", `${t("{p} years paid · {r} years raised", { p: dv.paidYears, r: dv.raisedYears })}${dv.category ? ` · <span class="up">${esc(dv.category)}</span>` : ""}`, "", "Raised: the highest regular payment of each calendar year above the year before. Champion 25+, Contender 10-24, Challenger 5-9"],
+      ["Dividend growth", t("5 years {a} · 10 years {b}", { a: p1(dv.growth5), b: p1(dv.growth10) })],
+      ["Payout", t("of earnings {e} · of free cash flow {f}", { e: p1(q.payoutPct), f: p1(q.fcfPayoutPct) }), q.fcfPayoutPct > 100 ? "down" : ""],
       ["FCF / dividends, 5 years", x1(q.fcfDivCover5, 2), q.fcfDivCover5 != null ? (q.fcfDivCover5 >= 1 ? "up" : "down") : "", "Free cash flow of the last 5 years over the dividends paid in them"],
     ]));
   }
 
   // --- momentum ---
-  ctx.el.append(sect("Momentum"), grid([
-    ["RSL26", finite(d.rsl) ? d.rsl.toFixed(3) : "—", d.rsl > 1 ? "up" : d.rsl != null ? "down" : "", "Price over its 26-week average (Levy). Above 1: the trend is up"],
-    ["Below normal and RSL above 1", d.cheapMomentum ? `<span class="up">yes</span>` : "no", "", "Cheap and already turning up: fewer falling knives"],
+  ctx.el.append(sect(t("Momentum")), grid([
+    ["RSL26", finite(d.rsl) ? num(d.rsl, 3) : "—", d.rsl > 1 ? "up" : d.rsl != null ? "down" : "", "Price over its 26-week average (Levy). Above 1: the trend is up"],
+    ["Below normal and RSL above 1", d.cheapMomentum ? `<span class="up">${t("yes")}</span>` : t("no"), "", "Cheap and already turning up: fewer falling knives"],
   ]));
 
   // --- backtest ---
   const bt = d.backtest;
   if (bt.all.n) {
-    ctx.el.append(sect(`Backtest: next 12 months by price vs the normal value · ${bt.all.n} months`),
+    ctx.el.append(sect(t("Backtest: next 12 months by price vs the normal value · {n} months", { n: bt.all.n })),
       table(bt.buckets, [
-        { key: "label", label: "Price vs value at the normal P/E then", left: true },
-        { key: "n", label: "Months" },
-        { key: "avgPct", label: "Avg 12M return", fmt: (v) => sgn(v), cls: (v) => (finite(v) ? (v > 0 ? "up" : "down") : "") },
+        { key: "label", label: t("Price vs value at the normal P/E then"), left: true, fmt: (v) => t(v || "") },
+        { key: "n", label: t("Months") },
+        { key: "avgPct", label: t("Avg 12M return"), fmt: (v) => sgn(v), cls: (v) => (finite(v) ? (v > 0 ? "up" : "down") : "") },
         { key: "medianPct", label: "Median", fmt: (v) => sgn(v) },
-        { key: "winPct", label: "Positive", fmt: (v) => p1(v, 0) },
+        { key: "winPct", label: t("Positive"), fmt: (v) => p1(v, 0) },
       ]),
-      html(`<p class="hint">All months: average ${sgn(bt.all.avgPct)}, median ${sgn(bt.all.medianPct)}, ${p1(bt.all.winPct, 0)} positive. Each month from the fourth year on: the normal P/E from the months before only, the annual figures as published then; return with dividends, before costs and taxes. Overlapping 12-month windows, so the months are not independent.</p>`));
+      html(`<p class="hint">${t("All months: average {a}, median {m}, {w} positive.", { a: sgn(bt.all.avgPct), m: sgn(bt.all.medianPct), w: p1(bt.all.winPct, 0) })} ${t("Each month from the fourth year on: the normal P/E from the months before only, the annual figures as published then; return with dividends, before costs and taxes. Overlapping 12-month windows, so the months are not independent.")}</p>`));
   }
 
   // --- annual figures ---
   const fc = d.financialCurrency || cur;
-  ctx.el.append(sect(`Annual figures (${esc(fc)}${fc !== cur ? `; per share in ${esc(cur)}` : ""})`), table([...d.annual].reverse(), [
-    { key: "end", label: "Year end", left: true },
-    { key: "filed", label: "Known from", left: true, title: "First filing with the year (SEC) or 75 days after the year end (Yahoo)" },
-    { key: "rev", label: "Revenue", fmt: big },
-    { key: "ni", label: "Net income", fmt: big },
+  ctx.el.append(sect(`${t("Annual figures")} (${esc(fc)}${fc !== cur ? `; ${t("per share in {c}", { c: esc(cur) })}` : ""})`), table([...d.annual].reverse(), [
+    { key: "end", label: t("Year end"), left: true },
+    { key: "filed", label: t("Known from"), left: true, title: t("First filing with the year (SEC) or 75 days after the year end (Yahoo)") },
+    { key: "rev", label: t("Revenue"), fmt: big },
+    { key: "ni", label: t("Net income"), fmt: big },
     { key: "eps", label: "EPS", fmt: (v) => num(v, 2) },
-    { key: "fcfPs", label: "FCF / share", fmt: (v) => num(v, 2) },
-    { key: "oePs", label: "Owner earnings / share", fmt: (v) => num(v, 2) },
-    { key: "divPaid", label: "Dividends paid", fmt: big },
-    { key: "roe", label: "ROE", fmt: (v) => p1(v) },
-    { key: "margin", label: "Net margin", fmt: (v) => p1(v) },
-    { key: "debt", label: "Debt", fmt: big },
+    { key: "fcfPs", label: t("FCF / share"), fmt: (v) => num(v, 2) },
+    { key: "oePs", label: t("Owner earnings / share"), fmt: (v) => num(v, 2) },
+    { key: "divPaid", label: t("Dividends paid"), fmt: big },
+    { key: "roe", label: t("ROE"), fmt: (v) => p1(v) },
+    { key: "margin", label: t("Net margin"), fmt: (v) => p1(v) },
+    { key: "debt", label: t("Debt"), fmt: big },
   ]));
-  ctx.el.append(html(`<p class="hint">Fair value at a fixed P/E of ${d.pe} ignores growth and interest rates: a P/E of 15 is a 6.7% earnings yield. The stock's own normal P/E is the better yardstick, unless the business has changed. Cyclicals look cheapest at the top of their cycle; banks and real estate need book value and FFO.</p>`));
+  ctx.el.append(html(`<p class="hint">${t("Fair value at a fixed P/E of {pe} ignores growth and interest rates: a P/E of 15 is a 6.7% earnings yield. The stock's own normal P/E is the better yardstick, unless the business has changed. Cyclicals look cheapest at the top of their cycle; banks and real estate need book value and FFO.", { pe: d.pe })}</p>`));
   ctx.setSource(d.source);
 }
 
@@ -286,7 +287,7 @@ export function customTest(r, c = {}) {
   return true;
 }
 export const customText = (c = {}) =>
-  CUSTOM.filter(([key]) => c[key] != null).map(([key, label, kind]) => (kind === "bool" ? label.toLowerCase() : `${label.replace(/ \(.*\)$/, "").toLowerCase()} ${c[key]}`)).join(", ");
+  CUSTOM.filter(([key]) => c[key] != null).map(([key, label, kind]) => (kind === "bool" ? t(label).toLowerCase() : `${t(label).replace(/ \(.*\)$/, "").toLowerCase()} ${c[key]}`)).join(", ");
 
 /**
  * Strategies: a whole screen in one click (More filters + sort; the preset tabs go to All). The user can change
@@ -388,20 +389,19 @@ const TERMS = [
 function guideBlock(onStrategy) {
   const KEY = "amber.fvscan.guide";
   const row = (k, v, extra = "") => `<tr><th style="text-align:left;vertical-align:top;padding:3px 10px 3px 0;white-space:nowrap">${esc(k)}${extra}</th><td style="padding:3px 0">${esc(v)}</td></tr>`;
-  const h = (t) => `<div style="margin:10px 0 4px;color:var(--amber);font-weight:600">${esc(t)}</div>`;
-  const el = html(`<details class="fv-guide" style="margin:4px 0"><summary style="cursor:pointer">Guide: strategies, presets, terms</summary>
+  const h = (s) => `<div style="margin:10px 0 4px;color:var(--amber);font-weight:600">${esc(t(s))}</div>`;
+  const el = html(`<details class="fv-guide" style="margin:4px 0"><summary style="cursor:pointer">${t("Guide: strategies, presets, terms")}</summary>
     <div style="margin:4px 0 8px;padding:6px 10px;border:1px solid var(--line);max-width:1000px;font-size:13px">
       ${h("How to use")}
-      <p style="margin:2px 0">1. Pick a universe (S&amp;P 500, Nasdaq-100, DAX, STOXX 600 or a watchlist). 2. Pick a strategy, or combine preset tabs and More filters yourself. 3. Click a row for the FV page: check the notes, the chart and the backtest before buying.
-      A strategy sets More filters and the sort; changing anything afterwards makes it "own filters". Preset tabs combine: every one chosen must hold.</p>
+      <p style="margin:2px 0">${t('1. Pick a universe (S&amp;P 500, Nasdaq-100, DAX, STOXX 600 or a watchlist). 2. Pick a strategy, or combine preset tabs and More filters yourself. 3. Click a row for the FV page: check the notes, the chart and the backtest before buying. A strategy sets More filters and the sort; changing anything afterwards makes it "own filters". Preset tabs combine: every one chosen must hold.')}</p>
       ${h("Strategies")}
-      <table style="border-collapse:collapse">${Object.entries(STRATEGIES).map(([key, s]) => row(s.label, s.tip, ` <button type="button" data-use="${key}" title="Apply this strategy">Use</button>`)).join("")}</table>
+      <table style="border-collapse:collapse">${Object.entries(STRATEGIES).map(([key, s]) => row(t(s.label), t(s.tip), ` <button type="button" data-use="${key}" title="${esc(t("Apply this strategy"))}">${t("Use")}</button>`)).join("")}</table>
       ${h("Presets (tabs)")}
-      <table style="border-collapse:collapse">${Object.keys(FILTERS).map((k) => row(FILTERS[k][0], FILTER_TIPS[k] || "")).join("")}</table>
+      <table style="border-collapse:collapse">${Object.keys(FILTERS).map((k) => row(t(FILTERS[k][0]), t(FILTER_TIPS[k] || ""))).join("")}</table>
       ${h("Columns and terms")}
-      <table style="border-collapse:collapse">${TERMS.map(([k, v]) => row(k, v)).join("")}</table>
+      <table style="border-collapse:collapse">${TERMS.map(([k, v]) => row(t(k), t(v))).join("")}</table>
       ${h("Keep in mind")}
-      <p style="margin:2px 0">The numbers are a screen, not a verdict: a stock far below its normal P/E is often cheap for a reason (falling earnings, debt, a changed business). US figures come from SEC 10-K filings (up to 20 years); European ones from Yahoo (4 years), so their normal P/E and growth rest on little history. Strategy results change with prices, especially the trend condition.</p>
+      <p style="margin:2px 0">${t("The numbers are a screen, not a verdict: a stock far below its normal P/E is often cheap for a reason (falling earnings, debt, a changed business). US figures come from SEC 10-K filings (up to 20 years); European ones from Yahoo (4 years), so their normal P/E and growth rest on little history. Strategy results change with prices, especially the trend condition.")}</p>
     </div></details>`);
   try { el.open = localStorage.getItem(KEY) === "1"; } catch {}
   el.addEventListener("toggle", () => { try { localStorage.setItem(KEY, el.open ? "1" : "0"); } catch {} });
@@ -412,11 +412,11 @@ function guideBlock(onStrategy) {
 /** Presets to combine: "QUALITY,CHAMP" or an array -> the valid keys (none = ALL). */
 export const parseFilters = (f) =>
   [...new Set((Array.isArray(f) ? f : String(f || "").split(/[,+]/)).map((x) => String(x).trim().toUpperCase()))].filter((x) => FILTERS[x] && x !== "ALL");
-const filterLabel = (f) => parseFilters(f).map((k) => FILTERS[k][0]).join(" + ") || "All";
+const filterLabel = (f) => parseFilters(f).map((k) => t(FILTERS[k][0])).join(" + ") || t("All");
 
 export function filterRows(rows, filter, sort, custom = {}) {
   const fs = parseFilters(filter).map((k) => FILTERS[k][1]);
-  const f = (r) => fs.every((t) => t(r));
+  const f = (r) => fs.every((test) => test(r));
   const s = (SORTS[sort] || SORTS.RET)[1];
   return rows.filter((r) => f(r) && customTest(r, custom)).sort((a, b) => (s(b) ?? -1e9) - (s(a) ?? -1e9));
 }
@@ -426,12 +426,12 @@ function moreFilters(v, onChange) {
   const groups = [...new Set(CUSTOM.map((c) => c[4]))];
   const field = ([key, label, kind]) =>
     kind === "bool"
-      ? `<label><input type="checkbox" name="${key}"${v.custom[key] ? " checked" : ""}> ${esc(label)}</label>`
-      : `<label>${esc(label)} <input name="${key}" type="number" step="any" style="width:64px" value="${v.custom[key] ?? ""}"></label>`;
-  const el = html(`<details class="fv-more" style="margin:4px 0"${Object.keys(v.custom).length ? " open" : ""}><summary style="cursor:pointer">More filters</summary>
+      ? `<label><input type="checkbox" name="${key}"${v.custom[key] ? " checked" : ""}> ${esc(t(label))}</label>`
+      : `<label>${esc(t(label))} <input name="${key}" type="number" step="any" style="width:64px" value="${v.custom[key] ?? ""}"></label>`;
+  const el = html(`<details class="fv-more" style="margin:4px 0"${Object.keys(v.custom).length ? " open" : ""}><summary style="cursor:pointer">${t("More filters")}</summary>
     <form class="wform" autocomplete="off" style="flex-direction:column;align-items:flex-start;gap:4px">
-      ${groups.map((g) => `<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><b style="min-width:80px">${esc(g)}</b>${CUSTOM.filter((c) => c[4] === g).map(field).join("")}</div>`).join("")}
-      <div><button type="submit">Apply</button> <button type="button" data-clear>Clear</button></div>
+      ${groups.map((g) => `<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><b style="min-width:80px">${esc(t(g))}</b>${CUSTOM.filter((c) => c[4] === g).map(field).join("")}</div>`).join("")}
+      <div><button type="submit">${t("Apply")}</button> <button type="button" data-clear>${t("Clear")}</button></div>
     </form></details>`);
   const f = el.querySelector("form");
   f.onsubmit = (e) => {
@@ -483,7 +483,7 @@ async function fvscan(ctx) {
   // restore at start) then shows the screen as last left, not as first typed.
   const cmd = (o) => { const x = { ...v, ...o }; return `FVSCAN ${x.universe} BASIS=${x.basis} PE=${x.pe}`; };
   saveSettings("FVSCAN", v);
-  ctx.el.replaceChildren(html(`<p class="hint">Scanning ${esc(v.universe)}: annual figures, prices and dividends per stock. The first scan of a universe can take a few minutes; what is not done keeps loading in the background.</p>`));
+  ctx.el.replaceChildren(html(`<p class="hint">${esc(t("Scanning {u}: annual figures, prices and dividends per stock. The first scan of a universe can take a few minutes; what is not done keeps loading in the background.", { u: v.universe }))}</p>`));
   // The server keeps a finished scan 15 minutes; the page keeps the last one too, so ESC back from FV is instant.
   const memoKey = `${v.universe}|${v.basis}|${v.pe}`;
   // quiet rebuild (newer bars in the background): a fresh scan, not the kept one
@@ -501,7 +501,7 @@ async function fvscan(ctx) {
   ctx.usesSec?.(!["DAX", "SXXP"].includes(d.universe)); // European universes: Yahoo figures only
 
   const uniTabs = tabs([...UNIS, ...(d.lists || []).map((l) => `W:${l}`)], d.universe, (u) => ctx.go(cmd({ universe: u })));
-  for (const b of uniTabs.children) b.title = d.universes?.[b.textContent] || `Watchlist ${b.textContent.slice(2)}`;
+  for (const b of uniTabs.children) b.title = t(d.universes?.[b.textContent] || "") || `Watchlist ${b.textContent.slice(2)}`;
   // Presets combine: a click adds or removes one (all chosen must hold), All clears them.
   const filterTabs = tabs(Object.keys(FILTERS), null, (f) => {
     const on = parseFilters(v.filter);
@@ -511,7 +511,7 @@ async function fvscan(ctx) {
     draw();
     markTabs();
   });
-  for (const b of filterTabs.children) { b.title = FILTER_TIPS[b.textContent] || FILTERS[b.textContent][0]; b.textContent = FILTERS[b.textContent][0]; }
+  for (const b of filterTabs.children) { b.title = t(FILTER_TIPS[b.textContent] || FILTERS[b.textContent][0]); b.textContent = t(FILTERS[b.textContent][0]); }
   const filterKeys = Object.keys(FILTERS);
   const markTabs = () => {
     const on = parseFilters(v.filter);
@@ -519,10 +519,10 @@ async function fvscan(ctx) {
   };
   markTabs();
   const form = html(`<form class="wform" autocomplete="off">
-    <label>Basis <select name="basis">${BASES.map((b) => `<option value="${b}"${b === v.basis ? " selected" : ""} title="${esc(BASIS_TIPS[b])}">${b}</option>`).join("")}</select></label>
-    <label>Fair P/E <input name="pe" type="number" min="5" max="40" step="0.5" style="width:56px" value="${esc(v.pe)}"></label>
-    <button type="submit">Scan</button>
-    <label>Sort <select name="sort">${Object.entries(SORTS).map(([key, [lab]]) => `<option value="${key}"${key === v.sort ? " selected" : ""}>${esc(lab)}</option>`).join("")}</select></label>
+    <label>${t("Basis")} <select name="basis">${BASES.map((b) => `<option value="${b}"${b === v.basis ? " selected" : ""} title="${esc(t(BASIS_TIPS[b]))}">${b}</option>`).join("")}</select></label>
+    <label>${t("Fair P/E")} <input name="pe" type="number" min="5" max="40" step="0.5" style="width:56px" value="${esc(v.pe)}"></label>
+    <button type="submit">${t("Scan")}</button>
+    <label>${t("Sort")} <select name="sort">${Object.entries(SORTS).map(([key, [lab]]) => `<option value="${key}"${key === v.sort ? " selected" : ""}>${esc(t(lab))}</option>`).join("")}</select></label>
   </form>`);
   form.onsubmit = (e) => {
     e.preventDefault();
@@ -533,8 +533,8 @@ async function fvscan(ctx) {
   };
   form.sort.onchange = () => { v.sort = form.sort.value; v.colSort = null; ownFilters(); saveSettings("FVSCAN", v); draw(); };
   // Strategy picker: sets More filters and sort, clears the preset tabs; any manual change makes it "own filters".
-  const strat = html(`<form class="wform" autocomplete="off"><label>Strategy <select name="s"><option value="">— own filters —</option>${Object.entries(STRATEGIES).map(([key, s]) => `<option value="${key}"${key === v.strategy ? " selected" : ""}>${esc(s.label)}</option>`).join("")}</select></label> <span class="hint" data-tip></span></form>`);
-  const showTip = () => { strat.querySelector("[data-tip]").textContent = STRATEGIES[v.strategy]?.tip || ""; strat.s.value = v.strategy || ""; };
+  const strat = html(`<form class="wform" autocomplete="off"><label>${t("Strategy")} <select name="s"><option value="">— ${t("own filters")} —</option>${Object.entries(STRATEGIES).map(([key, s]) => `<option value="${key}"${key === v.strategy ? " selected" : ""}>${esc(t(s.label))}</option>`).join("")}</select></label> <span class="hint" data-tip></span></form>`);
+  const showTip = () => { strat.querySelector("[data-tip]").textContent = t(STRATEGIES[v.strategy]?.tip || ""); strat.s.value = v.strategy || ""; };
   function ownFilters() { if (v.strategy) { v.strategy = ""; showTip(); } }
   strat.s.onchange = () => {
     if (!applyStrategy(strat.s.value)) { v.strategy = ""; showTip(); saveSettings("FVSCAN", v); return; }
@@ -549,35 +549,35 @@ async function fvscan(ctx) {
   };
   showTip();
   const c = d.coverage;
-  const info = html(`<p class="hint">${esc(d.label)} · ${c.loaded} of ${c.stocks} stocks${c.loading ? ` · <span class="amber">${c.loading} still loading in the background: scan again in a few minutes</span>` : ""}${d.errors.length ? ` · ${d.errors.length} without data` : ""} · basis ${esc(d.basis)}, fair P/E ${d.pe} · as of ${new Date(scanMemo?.d === d ? scanMemo.at : d.cachedAt || Date.now()).toTimeString().slice(0, 5)} <button type="button" data-rescan title="Scan again with fresh prices (results are kept 15 minutes)">Rescan</button></p>`);
+  const info = html(`<p class="hint">${esc(t(d.label || ""))} · ${t("{k} of {n} stocks", { k: c.loaded, n: c.stocks })}${c.loading ? ` · <span class="amber">${t("{n} still loading in the background: scan again in a few minutes", { n: c.loading })}</span>` : ""}${d.errors.length ? ` · ${t("{n} without data", { n: d.errors.length })}` : ""} · ${t("basis {b}, fair P/E {pe}", { b: esc(d.basis), pe: d.pe })} · ${t("as of {time}", { time: new Date(scanMemo?.d === d ? scanMemo.at : d.cachedAt || Date.now()).toTimeString().slice(0, 5) })} <button type="button" data-rescan title="${esc(t("Scan again with fresh prices (results are kept 15 minutes)"))}">${t("Rescan")}</button></p>`);
   if (d.errors.length) info.title = d.errors.map((e) => `${e.ticker}: ${e.error}`).join("\n");
   info.querySelector("[data-rescan]").onclick = () => { forceFresh = true; scanMemo = null; ctx.go(cmd({})); };
   const out = document.createElement("div");
   const onMore = () => { ownFilters(); saveSettings("FVSCAN", v); draw(); };
   let more = moreFilters(v, onMore);
   const guide = guideBlock((key) => { strat.s.value = key; strat.s.onchange(); strat.scrollIntoView({ block: "nearest" }); });
-  ctx.el.replaceChildren(sect(`FV scanner · ${d.label}`), uniTabs, strat, filterTabs, form, more, guide, info, out);
+  ctx.el.replaceChildren(sect(`${t("FV scanner")} · ${t(d.label || "")}`), uniTabs, strat, filterTabs, form, more, guide, info, out);
 
   // Watchlist: W column (✓ / +) and the bar with the list picker and "Add all" (lists in workspace.js).
   const wb = watchButtons(ctx, { item: (r) => ({ words: yahooWords(r.t), name: r.name }), key: (r) => r.t, redraw: () => draw() });
   await wb.load();
   if (!ctx.live()) return;
-  wb.bind(out, (t) => d.rows.find((x) => x.t === t));
+  wb.bind(out, (tk) => d.rows.find((x) => x.t === tk));
   // Header click sorts by that column (again: the other way); the Sort menu or a strategy goes back to it.
   // Default stays the Sort menu (expected return).
 
   function draw() {
     let rows = filterRows(d.rows, v.filter, v.sort, v.custom);
     const extra = customText(v.custom);
-    const what = v.strategy ? `strategy "${esc(STRATEGIES[v.strategy].label)}"` : `${esc(filterLabel(v.filter))}${extra ? ` + ${esc(extra)}` : ""}`;
-    more.querySelector("summary").textContent = `More filters${Object.keys(v.custom).length ? ` (${Object.keys(v.custom).length} on)` : ""}`;
+    const what = v.strategy ? t("strategy “{s}”", { s: esc(t(STRATEGIES[v.strategy].label)) }) : `${esc(filterLabel(v.filter))}${extra ? ` + ${esc(extra)}` : ""}`;
+    more.querySelector("summary").textContent = `${t("More filters")}${Object.keys(v.custom).length ? ` (${t("{n} on", { n: Object.keys(v.custom).length })})` : ""}`;
     out.replaceChildren();
-    if (!rows.length) { out.append(html(`<p class="hint">No stock passes ${what}.</p>`)); return; }
+    if (!rows.length) { out.append(html(`<p class="hint">${t("No stock passes {what}.", { what })}</p>`)); return; }
     const cols = columns();
     const ci = v.colSort ? cols.findIndex((c) => c.id === v.colSort.id) : -1;
     if (ci >= 0) rows = sortRows(rows, cols[ci], v.colSort.dir);
-    const sortedBy = ci >= 0 ? `${String(cols[ci].label).replace(/\n/g, " ").toLowerCase()} ${v.colSort.dir === "asc" ? "▲" : "▼"}` : esc(SORTS[v.sort][0].toLowerCase());
-    const head = html(`<p class="hint">${rows.length} stocks · ${what} · sorted by ${sortedBy}</p>`);
+    const sortedBy = ci >= 0 ? `${String(cols[ci].label).replace(/\n/g, " ").toLowerCase()} ${v.colSort.dir === "asc" ? "▲" : "▼"}` : esc(t(SORTS[v.sort][0]).toLowerCase());
+    const head = html(`<p class="hint">${t("{n} stocks · {what} · sorted by {by}", { n: rows.length, what, by: sortedBy })}</p>`);
     head.append(wb.bar(rows));
     out.append(head, table(rows, cols, {
       sorted: ci >= 0 ? { col: ci, dir: v.colSort.dir } : null,
@@ -595,28 +595,28 @@ async function fvscan(ctx) {
     return [
       wb.col(),
       { key: "t", label: "Ticker", left: true, lbl: true },
-      { key: "name", label: "Name", left: true, fmt: (x) => String(x || "").slice(0, 26) },
-      { key: "price", label: "Price", fmt: (x, r) => `${px(x)} ${r.currency || ""}` },
-      { key: "pe", label: "P/E", fmt: (x) => x1(x), title: "Price over the basis now" },
-      { key: "normalPe", label: "Normal\nP/E", fmt: (x, r) => `${x1(x)}${r.shortHistory ? "*" : ""}`, title: "Median monthly P/E over up to 15 years; * = short history (Yahoo, 4 years)" },
-      { key: "vsNormalPct", label: "vs\nnormal", fmt: (x) => sgn(x, 0), cls: vsCls, title: "Price against the value at the normal P/E" },
-      { key: "vsFairPct", label: "vs fair\nvalue", fmt: (x) => sgn(x, 0), cls: vsCls, title: `Price against the basis x ${d.pe}` },
-      { key: "expectedReturnLow", label: "Exp.\nreturn", fmt: (x) => p1(x), cls: retCls, title: "5-year return a year: the lower of own growth and analysts' growth" },
-      { key: "expectedReturn", label: "Exp. ret.\nhistory", fmt: (x) => p1(x), title: "With the growth of the stock's own history" },
-      { key: "growth", label: "Growth", fmt: (x) => p1(x), title: "Growth used (fit over up to 10 years, capped -10..25%)" },
-      { key: "peg", label: "PEG", fmt: (x) => (finite(x) ? x.toFixed(2) : "—") },
-      { key: "yieldPct", label: "Yield", fmt: (x) => p1(x, 2) },
-      { key: "raisedYears", label: "Years\nraised", fmt: (x, r) => (x ? `${x}${r.category ? ` ${CAT_SHORT[r.category]}` : ""}` : "—"), title: "Years of dividend raises in a row: Champ 25+, Cont 10-24, Chall 5-9" },
-      { key: "roe", label: "ROE", fmt: (x) => p1(x, 0), cls: (x) => (x >= 15 ? "up" : "") },
-      { key: "debtToCapital", label: "Debt/\ncapital", fmt: (x) => p1(x, 0), cls: (x) => (x > 70 ? "down" : "") },
-      { key: "fcfDivCover5", label: "FCF/div\n5y", fmt: (x) => x1(x), cls: (x) => (finite(x) ? (x >= 1 ? "up" : "down") : "") },
-      { key: "piotroski", label: "F", title: "Piotroski F-score (0-9)" },
-      { key: "rsl", label: "RSL26", fmt: (x) => (finite(x) ? x.toFixed(2) : "—"), cls: (x) => (finite(x) ? (x > 1 ? "up" : "down") : "") },
-      { id: "note", key: (r) => [r.financial && "fin", r.oneOff && "one-off", r.erratic && "erratic", r.cheapMomentum && "cheap+mom"].filter(Boolean).join(" "), label: "Note", left: true, title: "fin = bank/insurer/real estate (P/E says less); one-off = TTM EPS well above next year's estimate, valued on the estimate; erratic = 2+ loss years in 10, no expected return; cheap+mom = below normal and RSL above 1" },
+      { key: "name", label: t("Name"), left: true, fmt: (x) => String(x || "").slice(0, 26) },
+      { key: "price", label: t("Price"), fmt: (x, r) => `${px(x)} ${r.currency || ""}` },
+      { key: "pe", label: t("P/E"), fmt: (x) => x1(x), title: t("Price over the basis now") },
+      { key: "normalPe", label: t("Normal\nP/E"), fmt: (x, r) => `${x1(x)}${r.shortHistory ? "*" : ""}`, title: t("Median monthly P/E over up to 15 years; * = short history (Yahoo, 4 years)") },
+      { key: "vsNormalPct", label: t("vs\nnormal"), fmt: (x) => sgn(x, 0), cls: vsCls, title: t("Price against the value at the normal P/E") },
+      { key: "vsFairPct", label: t("vs fair\nvalue"), fmt: (x) => sgn(x, 0), cls: vsCls, title: t("Price against the basis x {pe}", { pe: d.pe }) },
+      { key: "expectedReturnLow", label: t("Exp.\nreturn"), fmt: (x) => p1(x), cls: retCls, title: t("5-year return a year: the lower of own growth and analysts' growth") },
+      { key: "expectedReturn", label: t("Exp. ret.\nhistory"), fmt: (x) => p1(x), title: t("With the growth of the stock's own history") },
+      { key: "growth", label: t("Growth"), fmt: (x) => p1(x), title: t("Growth used (fit over up to 10 years, capped -10..25%)") },
+      { key: "peg", label: "PEG", fmt: (x) => (finite(x) ? num(x, 2) : "—") },
+      { key: "yieldPct", label: t("Yield"), fmt: (x) => p1(x, 2) },
+      { key: "raisedYears", label: t("Years\nraised"), fmt: (x, r) => (x ? `${x}${r.category ? ` ${CAT_SHORT[r.category]}` : ""}` : "—"), title: t("Years of dividend raises in a row: Champ 25+, Cont 10-24, Chall 5-9") },
+      { key: "roe", label: t("ROE"), fmt: (x) => p1(x, 0), cls: (x) => (x >= 15 ? "up" : "") },
+      { key: "debtToCapital", label: t("Debt/\ncapital"), fmt: (x) => p1(x, 0), cls: (x) => (x > 70 ? "down" : "") },
+      { key: "fcfDivCover5", label: t("FCF/div\n5y"), fmt: (x) => x1(x), cls: (x) => (finite(x) ? (x >= 1 ? "up" : "down") : "") },
+      { key: "piotroski", label: "F", title: t("Piotroski F-score (0-9)") },
+      { key: "rsl", label: "RSL26", fmt: (x) => (finite(x) ? num(x, 2) : "—"), cls: (x) => (finite(x) ? (x > 1 ? "up" : "down") : "") },
+      { id: "note", key: (r) => [r.financial && "fin", r.oneOff && "one-off", r.erratic && "erratic", r.cheapMomentum && "cheap+mom"].filter(Boolean).join(" "), label: t("Note"), left: true, title: t("fin = bank/insurer/real estate (P/E says less); one-off = TTM EPS well above next year's estimate, valued on the estimate; erratic = 2+ loss years in 10, no expected return; cheap+mom = below normal and RSL above 1") },
     ].map((c) => ({ id: c.key, ...c }));
   }
   draw();
-  ctx.el.append(html(`<p class="hint">Click a row for the FV analysis. "Exp. return": earnings grow at the stock's past rate (or analysts', whichever is lower), the P/E moves to its normal level (at most 30) over 5 years, plus dividends. Fairly valued (Champions, Contenders, Challengers, Growth) = at most 10% above the normal value. US stocks: SEC 10-K figures up to 20 years; Europe: Yahoo, 4 years (* normal P/E).</p>`));
+  ctx.el.append(html(`<p class="hint">${esc(t('Click a row for the FV analysis. "Exp. return": earnings grow at the stock\'s past rate (or analysts\', whichever is lower), the P/E moves to its normal level (at most 30) over 5 years, plus dividends. Fairly valued (Champions, Contenders, Challengers, Growth) = at most 10% above the normal value. US stocks: SEC 10-K figures up to 20 years; Europe: Yahoo, 4 years (* normal P/E).'))}</p>`));
   ctx.setSource(d.source);
 }
 
