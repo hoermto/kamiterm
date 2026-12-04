@@ -5,6 +5,7 @@ Alle nennenswerten Änderungen am Terminal. Versionsnummer: nur in `package.json
 ## [1.9.1] – in Arbeit
 
 ### Neue Funktionen
+- **SETTINGS in der App-Leiste:** zählt wie jede andere App (Auto-Rangfolge nach Nutzung, in der eigenen Leiste wählbar); der ⚙-Knopf bleibt zusätzlich.
 - **Sprache: RSL26 zweisprachig:** Scanner, Formular, Profile, Holdings mit Summen, geschlossene Positionen, P&L, Equity, Rangliste mit Kauf-Slots, M&A-Liste sowie Formel, Empfehlung und Exit-Regeln vom Server. Zahlen im Format der Sprache (statt fest deutsch). Deutsch geschriebene Texte bleiben im Code und bekommen ihr Englisch in `public/i18n/en/` (Gegenstück zu `de/`); der Vollständigkeitstest prüft beide Richtungen.
 - **Sprache: Rahmen und HELP zweisprachig:** Kopfzeile, Panel-Leiste, Funktionstasten, Meldungen (Toasts, Updates, Beenden), Laufband, Alarmzähler, HELP und DATA mit allen Funktionsnamen, Hilfetexten, Quellen und Gruppen, Tastenkürzel-Übersicht (KEYS/TASTEN), gemeinsame Bausteine (Tabellen, Equity-Chart, OHLC-Chart-Leiste, „verzögert“, LIVE) und allgemeine Serverfehler. Preisachse der Charts im Zahlenformat der Sprache. Test: jeder Funktionsname, Hilfetext, jede Quelle und jedes Kürzel braucht einen deutschen Eintrag.
 - **Zahlen- und Datumsformat nach Sprache:** Deutsch 1.234,56 · +1,23 % · 24.11.2026, English 1,234.56 · +1.23% · 2026-11-24. Gemeinsame Helfer (`px`, `num`, `pct`, `date`, `ago` in `api.js`, `locale()`/`dateLocale()`/`day()` in `i18n.js` und `lib/i18n.js`) statt fester `de-DE`/`en-US`/`en-GB`; Monatsnamen auf der Zeitachse der Charts ebenso.

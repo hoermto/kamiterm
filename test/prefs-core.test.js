@@ -40,9 +40,9 @@ test('barApps custom: user list and order, unknown codes skipped', () => {
   assert.deepEqual(r, ['RSLBT', 'RSL26', 'HELP']);
 });
 
-test('barCandidates: market-wide functions only, SETTINGS has its own key', () => {
+test('barCandidates: market-wide functions only, SETTINGS included', () => {
   const funcs = { WEI: { id: 'WEI' }, DES: { id: 'DES', needs: true }, SETTINGS: { id: 'SETTINGS' }, RSL26: { id: 'RSL26' } };
-  assert.deepEqual(barCandidates(funcs), ['WEI', 'RSL26']);
+  assert.deepEqual(barCandidates(funcs), ['WEI', 'SETTINGS', 'RSL26']);
 });
 
 test('normalizePrefs: ticker tape mode, default scroll', () => {

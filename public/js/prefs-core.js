@@ -106,7 +106,8 @@ export function countRun(usage, code) {
 }
 
 // Apps that can sit on the bar: functions that run without a security (market-wide), in registry order.
-export const barCandidates = (funcs) => Object.values(funcs || {}).filter((f) => f && !f.needs && f.id !== "SETTINGS").map((f) => f.id);
+// SETTINGS counts like any other app (also pickable in the custom bar); the ⚙ key stays as well.
+export const barCandidates = (funcs) => Object.values(funcs || {}).filter((f) => f && !f.needs).map((f) => f.id);
 
 // Which app codes the top bar shows, left to right.
 //   available: codes that may appear (market-wide functions, in a stable order).
