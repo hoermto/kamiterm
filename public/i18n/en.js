@@ -3,5 +3,6 @@
 import rsl from "./en/rsl.js";
 import gsw from "./en/gsw.js";
 import alerts from "./en/alerts.js";
+import settings from "./en/settings.js";
 
-export default Object.freeze({ ...alerts, ...gsw, ...rsl });
+export default Object.freeze({ ...settings, ...alerts, ...gsw, ...rsl });
