@@ -172,7 +172,8 @@ export function watermarkLines(symbol, resolution, name = "") {
 }
 
 // Symbol and resolution as a transparent watermark in the middle of the price pane (Lightweight Charts plugin).
-function addWatermark(chart, lines, big) {
+// Also used by GSW's own line charts.
+export function addWatermark(chart, lines, big) {
   const LW = window.LightweightCharts;
   if (!lines.length || !LW.createTextWatermark) return;
   const a = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(getComputedStyle(document.documentElement).getPropertyValue("--amber").trim());

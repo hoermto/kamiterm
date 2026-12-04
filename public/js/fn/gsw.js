@@ -5,6 +5,7 @@ import { highlightRows, hlArg } from '../highlight.js';
 import { formatGpCommand } from '../gp-overlay.js';
 import { getPrefs, savePrefs } from '../prefs.js';
 import { table, sortRows, sect, html, kv, equityChart, createChart, themeColor, seriesMarkers } from '../ui.js';
+import { addWatermark } from '../ohlc-chart.js';
 
 const de = (v, d = 2) => (Number.isFinite(v) ? v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
 const deMax = (v, d = 4) => (Number.isFinite(v) ? v.toLocaleString('de-DE', { maximumFractionDigits: d }) : '—');
@@ -136,7 +137,7 @@ export function guideAutoscale(original, guides, visible = null, { maxStretch = 
 const autoY = (chart) => { for (const id of ['right', 'left']) { try { chart.priceScale(id).applyOptions({ autoScale: true }); } catch {} } };
 
 /** Kleiner Linien-Chart mit optionaler zweiter Skala; series: {title,color,data,scale?,lines?,markers?,guides?,autoscale?}. Y skaliert auf den sichtbaren Zeitbereich. */
-function multiChart(host, seriesList, { height = 260 } = {}) {
+function multiChart(host, seriesList, { height = 260, watermark = [] } = {}) {
   const LW = window.LightweightCharts;
   host.style.height = `${height}px`; host.style.position = 'relative';
   const chart = createChart(host, {
@@ -159,6 +160,7 @@ function multiChart(host, seriesList, { height = 260 } = {}) {
     if (s.markers?.length) seriesMarkers(ser, s.markers.sort((a, b) => a.time - b.time));
     out.push(ser);
   }
+  addWatermark(chart, watermark, false); // wie TradingView: Symbol und Auflösung (Tagesschlüsse = 1D) im Hintergrund
   chart.timeScale().fitContent();
   requestAnimationFrame(() => chart.timeScale().fitContent());
   return { chart, series: out, remove: () => chart.remove() };
@@ -286,7 +288,7 @@ async function gsw(ctx) {
     legend([['#ffa028', 'sig'], ...['U1', 'L1', 'S', 'L2'].map((k) => [LC[k], `${LN[k]} (${deMax(P[k])})`, true])]));
   charts.push(multiChart(sigHost, [
     { title: 'sig', color: '#ffa028', data: pts(ch.sig), lines: [['U1', P.U1], ['L1', P.L1], ['S', P.S], ['L2', P.L2]].map(([k, v]) => ({ price: v, color: LC[k], title: `${k} ${v}` })), markers: [...btMarks(), ...ownMarks] },
-  ], { height: 280 }));
+  ], { height: 280, watermark: [`${pair.label}, 1D`, 'sig'] }));
   const ratio = ch.pg.map((g, i) => g / ch.ps[i]);
   const conv = ratio.map((r, i) => r / ch.etf[i]);
   // Chart 2: dieselben Schwellen, übersetzt in das Kursverhältnis des Handelspaars (einklappbar, Charts erst beim Aufklappen)
@@ -301,7 +303,7 @@ async function gsw(ctx) {
     const c = multiChart(ratioHost, [
       { title: `${pair.label}`, color: '#e6e6e6', data: pts(ratio), markers: btMarks(), guides: thr.map((t) => ({ data: t.data })) },
       ...thr,
-    ], { height: 240 });
+    ], { height: 240, watermark: [`${pair.label}, 1D`] });
     charts.push(c);
   } }));
   // Chart 3: die beiden Kurse des Handelspaars
@@ -314,7 +316,7 @@ async function gsw(ctx) {
     charts.push(multiChart(pxHost, [
       { title: `Gold ${pair.gold}`, color: '#f2d21b', data: pts(ch.pg), scale: 'left', markers: ownMarks.filter((m) => m.text.endsWith('Au')) },
       { title: `Silber ${pair.silver}`, color: '#c0c0c0', data: pts(ch.ps), markers: ownMarks.filter((m) => m.text.endsWith('Ag')) },
-    ], { height: 240 }));
+    ], { height: 240, watermark: [`${pair.gold} · ${pair.silver}, 1D`] }));
   } }));
   const gpBar = html('<span style="display:inline-flex;gap:6px;margin-left:12px"></span>');
   for (const [m, t] of [['gold', pair.gold], ['silver', pair.silver]]) gpBar.append(btn(`GP ${t}`, 'Preischart mit Kauflinien der offenen Lots (GP-Overlay BUY=…)', () => ctx.go(gpCmd(t, d.book.open))));
