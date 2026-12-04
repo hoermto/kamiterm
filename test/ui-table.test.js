@@ -77,5 +77,5 @@ test('RSL tables shorten Notiz, Grund and M&A status and keep the full text as a
   assert.match(src, /function reasonCell/);
   assert.match(src, /fmt:reasonCell/);
   assert.match(src, /M&amp;A-Skip/);
-  assert.match(src, /qCol('quadrant',t('Quadrant'),qTip())/);
+  assert.match(src, /qCol\('quadrant',t\('Quadrant'\),qTip\(\)\)/);
 });
