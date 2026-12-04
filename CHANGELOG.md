@@ -2,7 +2,9 @@
 
 Alle nennenswerten Änderungen am Terminal. Versionsnummer: nur in `package.json`. Server-Banner, `/api/health`, `/api/about`, MCP-Server und Updater lesen sie dort; die Oberfläche (Kopfzeile, HELP) bekommt sie über `/js/version.js`, das der Server aus `package.json` erzeugt. Neue Version: `npm version x.y.z --no-git-tag-version` (setzt `package.json` und `package-lock.json`), danach `npm install` (frischt nur die npm-Marke auf, sonst meldet die Startprüfung veraltete Pakete), dazu eine Überschrift `## [x.y.z]` hier.
 
-## [1.9.0] – in Arbeit
+## [1.9.1] – in Arbeit
+
+## [1.9.0] – 2026-11-30
 
 ### Neue Funktionen
 - **RSL › Holdings: 30-Tage-Linie je Position** (Tagesschlüsse, grün/rot wie in BOARD/W); Klick öffnet GP mit Kauf-, Stop- und Trailing-Linien. Der GP-Knopf in den Holdings entfällt. **Geschlossene Positionen: GP-Knopf** mit Kauf- und Verkaufsmarker (K/V) und einem Zeitraum ab dem Kaufdatum. GP versteht dafür `SELL=171.50@2026-12-01` (wie `BUY=`, blaue Linie und Marker V).
