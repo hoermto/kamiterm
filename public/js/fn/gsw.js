@@ -186,7 +186,7 @@ function rangeTabs(charts, dates) {
   charts.push = (...cs) => { const n = push(...cs); cs.forEach(later); return n; };
   charts.forEach(later);
   for (const [k, y] of GSW_RANGES) {
-    const b = html(`<button type="button" class="tab${y === yrs ? ' on' : ''}">${k}</button>`);
+    const b = html(`<button type="button" class="tab${y === yrs ? ' on' : ''}">${t(k)}</button>`);
     b.onclick = () => {
       bar.querySelectorAll('button').forEach((x) => x.classList.remove('on')); b.classList.add('on');
       yrs = y; charts.forEach(apply);
@@ -345,12 +345,12 @@ function tradesTable(trades, cur, pair) {
   return table([...trades].reverse(), [
     { key: 'signalDate', label: t('Signal'), fmt: deDate },
     { key: 'execDate', label: t('Ausführung'), fmt: deDate },
-    { key: 'dir', label: t('Richtung'), left: true },
+    { key: 'dir', label: t('Richtung'), left: true, fmt: (v) => t(v || '') },
     { key: 'rule', label: t('Regel'), left: true, cls: (v, r) => (r.lapsed ? 'down' : r.deferred ? 'warn' : '') },
     { key: 'sig', label: 'sig', fmt: (v) => de(v, 2) },
     { key: 'ratioEtf', label: 'GLD/SLV', fmt: (v) => de(v, 4) },
-    { key: 'execGold', label: `Kurs\n${pair.gold}`, fmt: (v) => de(v, 2) },
-    { key: 'execSilver', label: `Kurs\n${pair.silver}`, fmt: (v) => de(v, 2) },
+    { key: 'execGold', label: `${t('Kurs')}\n${pair.gold}`, fmt: (v) => de(v, 2) },
+    { key: 'execSilver', label: `${t('Kurs')}\n${pair.silver}`, fmt: (v) => de(v, 2) },
     { key: 'equityAfter', label: `Equity\n${cur}`, fmt: (v) => money(v) },
     { key: 'goldOzAfter', label: t('Gold-oz\ndanach'), fmt: (v) => de(v, 3) },
     ...(trades.some((x) => 'tax' in x) ? [
@@ -435,7 +435,7 @@ function profileBox(ctx, d) {
   }
   box.append(bar);
   if (A.snapshot) box.append(note(`${t('Backtest-Snapshot')}: ${fmtSnap(A.snapshot)}`));
-  if (A.note) box.append(note(`${t('Notiz')}: ${A.note}`));
+  if (A.note) box.append(note(`${t('Notiz')}: ${t(A.note)}`));
   const det = html(`<details class="gsw-settings" style="margin:6px 0"><summary>⚙ ${t('Profilwerte bearbeiten (Handelspaar, Parameter, Haltefrist, Steuer) · Signal fix: GLD/SLV × k aus GC=F/SI=F')}</summary></details>`);
   try { det.open = localStorage.getItem('amber.gsw.settingsOpen') === '1' || PR.draft; } catch {}
   det.addEventListener('toggle', () => { try { localStorage.setItem('amber.gsw.settingsOpen', det.open ? '1' : '0'); } catch {} });
@@ -472,7 +472,7 @@ function profileBox(ctx, d) {
   });
   det.append(man);
   box.append(det);
-  if (d.pair) box.append(note(`${t('Paar')}: ${d.pair.label} (${d.pair.venue}, ${d.pair.currency})${kindShort(d.pair) ? ` · ${kindShort(d.pair)}` : ''}${d.pair.isin ? ` · ISIN ${d.pair.isin.join(' / ')}` : ''} · ${d.pair.note || ''}`));
+  if (d.pair) box.append(note(`${t('Paar')}: ${d.pair.label} (${t(d.pair.venue || '')}, ${d.pair.currency})${kindShort(d.pair) ? ` · ${kindShort(d.pair)}` : ''}${d.pair.isin ? ` · ISIN ${d.pair.isin.join(' / ')}` : ''} · ${t(d.pair.note || '')}`));
   return box;
 }
 
