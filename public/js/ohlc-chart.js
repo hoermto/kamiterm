@@ -162,6 +162,28 @@ function drawStudies(chart, bars, on, from = 0) {
 }
 
 /**
+ * Watermark text like TradingView: symbol and resolution ("AAPL, 1D"), the security's name below when known.
+ * Exchange prefixes ("US:", "YAHOO:") are dropped.
+ */
+export function watermarkLines(symbol, resolution, name = "") {
+  const sym = String(symbol || "").replace(/^[A-Z]+:/, "");
+  const head = [sym, resolution].filter(Boolean).join(", ");
+  return [head, name && name !== sym ? name : ""].filter(Boolean);
+}
+
+// Symbol and resolution as a transparent watermark in the middle of the price pane (Lightweight Charts plugin).
+function addWatermark(chart, lines, big) {
+  const LW = window.LightweightCharts;
+  if (!lines.length || !LW.createTextWatermark) return;
+  const color = "rgba(255,160,40,0.16)";
+  LW.createTextWatermark(chart.panes()[0], {
+    horzAlign: "center",
+    vertAlign: "center",
+    lines: lines.map((text, i) => ({ text, color, fontSize: i ? (big ? 20 : 14) : big ? 56 : 34, fontStyle: i ? "" : "bold" })),
+  });
+}
+
+/**
  * Mounts the chart with its control row into `host`.
  * opts: range (start range), ranges (tabs shown; [] = none), rangeMap (own range → [bar size, bars]),
  *   type "candles" | "line", studiesKey + defaultStudies (saved choice), live (LIVE tab), fill (GP: fills the panel,
@@ -220,6 +242,8 @@ export async function ohlcChart(ctx, host, {
     const from = Math.max(0, bars.length - shown);
     const vis = bars.slice(from);
     current.series.setData(type === "candles" ? vis : vis.map((b) => ({ time: b.time, value: b.close })));
+    const own = ctx.sec && ctx.sec.id === symbol;
+    addWatermark(current.chart, watermarkLines(own ? ctx.sec.ticker || symbol : res.symbol || symbol, rangeMap[range][0], own ? ctx.sec.name : ""), fill);
     drawStudies(current.chart, bars, on, from);
     decorate?.(current.chart, current.series, { bars, vis, from, range, type });
     // Maximising the panel keeps the same dates in view instead of opening empty space on the left.

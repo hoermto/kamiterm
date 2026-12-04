@@ -4,6 +4,9 @@ Alle nennenswerten Änderungen am Terminal. Versionsnummer: nur in `package.json
 
 ## [1.9.1] – in Arbeit
 
+### Neue Funktionen
+- **OHLC-Charts (GP/GIP, FV, DMOV): Symbol und Auflösung als Wasserzeichen** im Hintergrund des Kursbereichs wie in TradingView („AAPL, 1D“, Name darunter wenn bekannt; ohne Börsenpräfix). Über den gemeinsamen Baustein `ohlc-chart.js` (Lightweight Charts `createTextWatermark`).
+
 ## [1.9.0] – 2026-11-30
 
 ### Neue Funktionen
