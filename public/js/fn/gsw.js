@@ -6,20 +6,20 @@ import { formatGpCommand } from '../gp-overlay.js';
 import { getPrefs, savePrefs } from '../prefs.js';
 import { table, sortRows, sect, html, kv, equityChart, createChart, themeColor, seriesMarkers } from '../ui.js';
 import { addWatermark } from '../ohlc-chart.js';
-import { dateLocale, locale } from '../i18n.js';
+import { dateLocale, locale, t, day } from '../i18n.js';
 
 const de = (v, d = 2) => (Number.isFinite(v) ? v.toLocaleString(locale(), { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
 const deMax = (v, d = 4) => (Number.isFinite(v) ? v.toLocaleString(locale(), { maximumFractionDigits: d }) : '—');
 const pc = (v, d = 2) => (Number.isFinite(v) ? `${de(v * 100, d)} %` : '—');
 const pcs = (v, d = 2) => (Number.isFinite(v) ? `${v > 0 ? '+' : ''}${de(v, d)} %` : '—');
 const money = (v, cur) => (Number.isFinite(v) ? `${v.toLocaleString(locale(), { maximumFractionDigits: 0 })} ${cur || ''}`.trim() : '—');
-const deDate = (s) => (s ? `${s.slice(8, 10)}.${s.slice(5, 7)}.${s.slice(0, 4)}` : '—');
+const deDate = (s) => (s ? day(s) : '—');
 const note = (s, cls = 'hint') => html(`<p class="${cls}">${esc(s)}</p>`);
-const metalName = (m) => (m === 'gold' ? 'Gold' : m === 'silver' ? 'Silber' : m);
+const metalName = (m) => (m === 'gold' ? 'Gold' : m === 'silver' ? t('Silber') : m);
 const toTime = (iso) => Date.parse(iso + 'T00:00:00Z') / 1000;
 const todayIso = () => new Date().toISOString().slice(0, 10);
 const KIND_SHORT = { 'physical-delivery': 'physisch, Lieferanspruch', 'physical-no-delivery': 'physisch, ohne Lieferung', synthetic: 'synthetisch', futures: 'Futures' };
-const kindShort = (p) => KIND_SHORT[p?.kind] || '';
+const kindShort = (p) => (KIND_SHORT[p?.kind] ? t(KIND_SHORT[p.kind]) : '');
 const DAY_MS = 86400000;
 const isLeapYear = (y) => y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0);
 const daysInMonth = (y, m) => [0, 31, isLeapYear(y) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m];
@@ -80,13 +80,13 @@ const legend = (items) => html(`<div class="hint gsw-legend" style="margin:2px 0
 function pairPicker(pairs, cur) {
   const custom = cur.custom || {};
   const el = html(`<span class="gsw-pair" style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap">
-    <label title="Handelspaar: womit gehandelt und bewertet wird. Das Signal bleibt immer GLD/SLV × k (GC=F/SI=F).">Handelspaar
-    <select name="pairId">${pairs.map((p) => `<option value="${esc(p.id)}" title="${esc((p.note || '') + (kindShort(p) ? ` · Art: ${kindShort(p)}` : ''))}"${p.id === cur.pairId ? ' selected' : ''}>${esc(p.label)} · ${esc(p.venue)} · ${esc(p.currency)}${kindShort(p) ? ` · ${esc(kindShort(p))}` : ''}</option>`).join('')}
-    <option value="CUSTOM"${cur.pairId === 'CUSTOM' ? ' selected' : ''}>Benutzerdefiniert…</option></select></label>
+    <label title="${esc(t('Handelspaar: womit gehandelt und bewertet wird. Das Signal bleibt immer GLD/SLV × k (GC=F/SI=F).'))}">${esc(t('Handelspaar'))}
+    <select name="pairId">${pairs.map((p) => `<option value="${esc(p.id)}" title="${esc((p.note || '') + (kindShort(p) ? ` · ${t('Art')}: ${kindShort(p)}` : ''))}"${p.id === cur.pairId ? ' selected' : ''}>${esc(p.label)} · ${esc(p.venue)} · ${esc(p.currency)}${kindShort(p) ? ` · ${esc(kindShort(p))}` : ''}</option>`).join('')}
+    <option value="CUSTOM"${cur.pairId === 'CUSTOM' ? ' selected' : ''}>${esc(t('Benutzerdefiniert…'))}</option></select></label>
     <span class="gsw-custom" style="display:${cur.pairId === 'CUSTOM' ? 'inline-flex' : 'none'};gap:4px;align-items:center">
-      <input name="cgold" placeholder="Gold-Ticker" value="${esc(custom.gold || '')}" style="width:90px" title="Yahoo-Symbol, z. B. 4GLD.DE">
-      <input name="csilver" placeholder="Silber-Ticker" value="${esc(custom.silver || '')}" style="width:90px" title="Yahoo-Symbol, z. B. VZLC.DE">
-      <input name="ccur" placeholder="Währ." value="${esc(custom.currency || '')}" style="width:48px" title="ISO-Währung (leer = aus Börsenkürzel: .DE/.MI → EUR, .L → GBP; LSE-USD wie PHAU.L bitte USD setzen)">
+      <input name="cgold" placeholder="${esc(t('Gold-Ticker'))}" value="${esc(custom.gold || '')}" style="width:90px" title="${esc(t('Yahoo-Symbol, z. B. {x}',{x:'4GLD.DE'}))}">
+      <input name="csilver" placeholder="${esc(t('Silber-Ticker'))}" value="${esc(custom.silver || '')}" style="width:90px" title="${esc(t('Yahoo-Symbol, z. B. {x}',{x:'VZLC.DE'}))}">
+      <input name="ccur" placeholder="${esc(t('Währ.'))}" value="${esc(custom.currency || '')}" style="width:48px" title="${esc(t('ISO-Währung (leer = aus Börsenkürzel: .DE/.MI → EUR, .L → GBP; LSE-USD wie PHAU.L bitte USD setzen)'))}">
     </span></span>`);
   const sel = el.querySelector('select');
   sel.onchange = () => { el.querySelector('.gsw-custom').style.display = sel.value === 'CUSTOM' ? 'inline-flex' : 'none'; el.onPairChange?.(sel.value); };
@@ -194,7 +194,7 @@ function rangeTabs(charts, dates) {
     };
     bar.append(b);
   }
-  const ay = html('<button type="button" class="tab" title="Y-Achse wieder automatisch an den sichtbaren Zeitraum anpassen (nach Ziehen an der Achse; Doppelklick auf die Achse geht auch)">Y auto</button>');
+  const ay = html(`<button type="button" class="tab" title="${esc(t('Y-Achse wieder automatisch an den sichtbaren Zeitraum anpassen (nach Ziehen an der Achse; Doppelklick auf die Achse geht auch)'))}">Y auto</button>`);
   ay.onclick = () => charts.forEach((c) => autoY(c.chart));
   bar.append(ay);
   return bar;
@@ -207,8 +207,8 @@ const dtime = (iso) => { try { return new Date(iso).toLocaleString(dateLocale(),
 function gswBasisBar(ctx, d) {
   const wrap = html('<div class="gsw-basis" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0"></div>');
   const eodOn = d.basis !== 'LIVE';
-  wrap.append(html('<span title="Gilt für Signal, Phase, Schwellen-Abstand und Swap-Hinweise. Kurse und Werte der Lots sind immer aktuell.">Signal:</span>'));
-  for (const [k, lab, tip] of [['live', 'Aktuell', 'Heutiger, noch offener Tageskurs zählt als Schluss (nicht regelkonform, nur zur Orientierung).'], ['eod', 'EOD (regelkonform)', 'Signal auf Tagesschluss des letzten abgeschlossenen US-Handelstags, wie im Backtest (GSWBT) und in den GSW-Alarmen.']]) {
+  wrap.append(html(`<span title="${esc(t('Gilt für Signal, Phase, Schwellen-Abstand und Swap-Hinweise. Kurse und Werte der Lots sind immer aktuell.'))}">Signal:</span>`));
+  for (const [k, lab, tip] of [['live', t('Aktuell'), t('Heutiger, noch offener Tageskurs zählt als Schluss (nicht regelkonform, nur zur Orientierung).')], ['eod', t('EOD (regelkonform)'), t('Signal auf Tagesschluss des letzten abgeschlossenen US-Handelstags, wie im Backtest (GSWBT) und in den GSW-Alarmen.')]]) {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = lab; b.title = tip; b.dataset.basis = k;
     const on = (k === 'eod') === eodOn;
     if (on) { b.style.outline = '2px solid #ffa028'; b.setAttribute('aria-pressed', 'true'); }
@@ -217,63 +217,63 @@ function gswBasisBar(ctx, d) {
   }
   const e = d.eod;
   const txt = eodOn
-    ? `Regelkonform: Signal auf Tagesschluss ${deDate(d.asOf)} (US-Handelstag gilt ab ${e?.close || '16:00 New York'} + 30 min als abgeschlossen${e?.partial ? `; der heutige Kurs vom ${deDate(e.liveAsOf)} zählt ab ${dtime(e.settleAt)}` : ''}). Wie GSWBT und die GSW-Alarme: Signal am Tagesschluss, Swap am nächsten Handelstag.`
+    ? t('Regelkonform: Signal auf Tagesschluss {d} (US-Handelstag gilt ab {close} + 30 min als abgeschlossen{today}). Wie GSWBT und die GSW-Alarme: Signal am Tagesschluss, Swap am nächsten Handelstag.', { d: deDate(d.asOf), close: e?.close || '16:00 New York', today: e?.partial ? t('; der heutige Kurs vom {d} zählt ab {at}', { d: deDate(e.liveAsOf), at: dtime(e.settleAt) }) : '' })
     : e?.partial
-      ? `Aktuell: Signal mit dem heutigen, noch offenen Tageskurs (${deDate(d.asOf)}), nur zur Orientierung. Regelwerk, Backtest und Alarme rechnen mit Tagesschlusskursen (EOD: ${deDate(e.asOf)}).`
-      : `Aktuell: zurzeit kein offener Tageskurs, das Signal entspricht EOD (Tagesschluss ${deDate(d.asOf)}).`;
+      ? t('Aktuell: Signal mit dem heutigen, noch offenen Tageskurs ({d}), nur zur Orientierung. Regelwerk, Backtest und Alarme rechnen mit Tagesschlusskursen (EOD: {eod}).', { d: deDate(d.asOf), eod: deDate(e.asOf) })
+      : t('Aktuell: zurzeit kein offener Tageskurs, das Signal entspricht EOD (Tagesschluss {d}).', { d: deDate(d.asOf) });
   wrap.append(html(`<span class="hint" data-gsw-basis-hint style="margin:0">${esc(txt)}</span>`));
   return wrap;
 }
 
 // ================= GSW =================
 async function gsw(ctx) {
-  ctx.el.replaceChildren(note('Lade GLD, SLV, GC=F, SI=F und das Handelspaar…'));
+  ctx.el.replaceChildren(note(t('Lade GLD, SLV, GC=F, SI=F und das Handelspaar…')));
   let d;
   const dr = loadDraft();
   const qs = `?basis=${gswBasisPref() === 'live' ? 'LIVE' : 'EOD'}${dr ? `&draftFor=${encodeURIComponent(dr.profileId)}&draft=${encodeURIComponent(JSON.stringify(dr.draft))}` : ''}`;
-  try { d = await api.get('/api/gsw' + qs); } catch (e) { if (ctx.live()) ctx.el.replaceChildren(sect('Gold/Silber-Swap · GSW'), note(`Fehler: ${e.message}`), await profileFallback(ctx, !!dr)); return; }
+  try { d = await api.get('/api/gsw' + qs); } catch (e) { if (ctx.live()) ctx.el.replaceChildren(sect(t('Gold/Silber-Swap · GSW')), note(t('Fehler: {msg}', { msg: e.message })), await profileFallback(ctx, !!dr)); return; }
   if (dr && d.profile?.draftStale) clearDraft();
   if (!ctx.live()) return;
   const charts = [];
   ctx.onCleanup?.(() => charts.forEach((c) => c.remove()));
   const P = d.params, st = d.state, pair = d.pair, cur = pair.currency;
-  ctx.el.replaceChildren(sect(`Gold/Silber-Swap · GSW · ${pair.label} (${pair.venue}, ${cur}) · Stand ${deDate(d.asOf)}`));
+  ctx.el.replaceChildren(sect(`${t('Gold/Silber-Swap · GSW')} · ${pair.label} (${pair.venue}, ${cur}) · ${t('Stand')} ${deDate(d.asOf)}`));
   ctx.el.append(gswBasisBar(ctx, d));
   ctx.el.append(profileBox(ctx, d));
   // Hinweis Regel vs. Buch
-  if (d.hint) ctx.el.append(html(`<p class="gsw-hint" style="margin:6px 0;padding:6px 8px;border-left:4px solid ${themeColor(HINT_COLORS[d.hint.level] || '#777')};background:var(--tile-group)"><strong>${d.hint.level === 'due' ? 'Swap-Signal' : d.hint.level === 'ok' ? 'OK' : 'Hinweis'}:</strong> ${esc(d.hint.text)}</p>`));
+  if (d.hint) ctx.el.append(html(`<p class="gsw-hint" style="margin:6px 0;padding:6px 8px;border-left:4px solid ${themeColor(HINT_COLORS[d.hint.level] || '#777')};background:var(--tile-group)"><strong>${d.hint.level === 'due' ? t('Swap-Signal') : d.hint.level === 'ok' ? 'OK' : t('Hinweis')}:</strong> ${esc(d.hint.text)}</p>`));
   // Phasen, Datenqualität, Regeln & Schwellen: Erläuterung als eine aufklappbare Zeile, standardmäßig zu. Sichtbar
   // bleiben der Hinweis Regel vs. Buch (oben), eine Kurzfassung des Status in der Summary und Datenwarnungen.
   const nx = st.next;
   const dq = d.dataQuality || [];
   const dqWarn = dq.filter((n) => n.level === 'warn');
-  if (dqWarn.length) ctx.el.append(html(`<p class="gsw-dq-warn" style="margin:6px 0;padding:4px 8px;border-left:4px solid #ffa028;background:var(--tile-group);color:var(--amber)">⚠ ${esc(dqWarn.map((n) => n.text).join(' · '))} <span class="hint" style="margin:0">(Details unter „Phasen, Datenqualität, Regeln & Schwellen“)</span></p>`));
+  if (dqWarn.length) ctx.el.append(html(`<p class="gsw-dq-warn" style="margin:6px 0;padding:4px 8px;border-left:4px solid #ffa028;background:var(--tile-group);color:var(--amber)">⚠ ${esc(dqWarn.map((n) => n.text).join(' · '))} <span class="hint" style="margin:0">${esc(t('(Details unter „Phasen, Datenqualität, Regeln & Schwellen“)'))}</span></p>`));
   const statusKv = kv([
-    ['Phase (Regel)', `${st.phase}${st.lastSwitch ? ` seit ${deDate(st.lastSwitch.execDate)} (Signal ${deDate(st.lastSwitch.signalDate)}, ${st.lastSwitch.rule})` : ''}`],
-    ['sig (Spot-Einheiten)', `${de(st.sig, 2)} = GLD/SLV ${de(st.etfRatio, 5)} × k${st.window} ${de(st.kMed, 6)}`],
-    ['Nächste Schwelle', `${nx.name} ${nx.key} = ${deMax(nx.spot, 2)} · Abstand ${pcs(nx.distPct)} (GLD/SLV ${de(nx.etf, 5)}${pair.id !== 'GLDSLV' ? ` · ${pair.label} ≈ ${de(nx.pair, 5)}` : ''})`],
-    ['Spike-Modus', st.pos === 'silver' ? (st.spike ? 'aktiv: Ausstieg erst bei sig < L2' : `aus (scharf bei sig > ${deMax(P.S)})`) : 'nur im Silber-Bein'],
-    ['Spot-Ratio GC=F/SI=F', `${de(st.spotRatio, 3)} (Kontrollgröße, nicht das Signal)`],
-    ['Parameter', `U1 ${deMax(P.U1)} · L1 ${deMax(P.L1)} · S ${deMax(P.S)} · L2 ${deMax(P.L2)} · Median ${P.window} Tg · Kosten ${deMax(P.costPct, 3)} %/Seite · Start ${deDate(d.start)}`],
+    [t('Phase (Regel)'), `${st.phase}${st.lastSwitch ? ` ${t('seit {d} (Signal {s}, {rule})', { d: deDate(st.lastSwitch.execDate), s: deDate(st.lastSwitch.signalDate), rule: st.lastSwitch.rule })}` : ''}`],
+    [t('sig (Spot-Einheiten)'), `${de(st.sig, 2)} = GLD/SLV ${de(st.etfRatio, 5)} × k${st.window} ${de(st.kMed, 6)}`],
+    [t('Nächste Schwelle'), `${nx.name} ${nx.key} = ${deMax(nx.spot, 2)} · ${t('Abstand')} ${pcs(nx.distPct)} (GLD/SLV ${de(nx.etf, 5)}${pair.id !== 'GLDSLV' ? ` · ${pair.label} ≈ ${de(nx.pair, 5)}` : ''})`],
+    [t('Spike-Modus'), st.pos === 'silver' ? (st.spike ? t('aktiv: Ausstieg erst bei sig < L2') : t('aus (scharf bei sig > {s})', { s: deMax(P.S) })) : t('nur im Silber-Bein')],
+    ['Spot-Ratio GC=F/SI=F', `${de(st.spotRatio, 3)} ${t('(Kontrollgröße, nicht das Signal)')}`],
+    [t('Parameter'), `U1 ${deMax(P.U1)} · L1 ${deMax(P.L1)} · S ${deMax(P.S)} · L2 ${deMax(P.L2)} · ${t('Median {w} Tg · Kosten {c} %/Seite · Start {d}', { w: P.window, c: deMax(P.costPct, 3), d: deDate(d.start) })}`],
   ]);
   const rulesTable = table(d.levels, [
-    { key: 'name', label: 'Schwelle', left: true, fmt: (v, r) => `${v} (${r.key})` },
+    { key: 'name', label: t('Schwelle'), left: true, fmt: (v, r) => `${v} (${r.key})` },
     { key: 'spot', label: 'sig\n(Spot)', fmt: (v) => deMax(v, 2) },
-    { key: 'etf', label: 'GLD/SLV', fmt: (v) => de(v, 5), title: `Schwelle / k${P.window} (heute ${de(st.kMed, 6)})` },
-    ...(pair.id !== 'GLDSLV' ? [{ key: 'pair', label: `${pair.label}\n≈ heute`, fmt: (v) => de(v, 5), title: `Umgerechnet mit dem heutigen Verhältnis Paar-Ratio / GLD-SLV-Ratio (${de(st.conv, 5)}); nur Orientierung, das Signal bleibt GLD/SLV × k` }] : []),
-    { key: 'distPct', label: 'Abstand\n%', fmt: (v) => pcs(v), title: 'Schwelle / sig − 1' },
-    { key: 'role', label: 'Regel', left: true, short: 46 },
+    { key: 'etf', label: 'GLD/SLV', fmt: (v) => de(v, 5), title: t('Schwelle / k{w} (heute {k})', { w: P.window, k: de(st.kMed, 6) }) },
+    ...(pair.id !== 'GLDSLV' ? [{ key: 'pair', label: `${pair.label}\n${t('≈ heute')}`, fmt: (v) => de(v, 5), title: t('Umgerechnet mit dem heutigen Verhältnis Paar-Ratio / GLD-SLV-Ratio ({c}); nur Orientierung, das Signal bleibt GLD/SLV × k', { c: de(st.conv, 5) }) }] : []),
+    { key: 'distPct', label: t('Abstand\n%'), fmt: (v) => pcs(v), title: t('Schwelle / sig − 1') },
+    { key: 'role', label: t('Regel'), left: true, short: 46 },
   ]);
-  const sum = [`${dqWarn.length ? '⚠ ' : ''}Phasen, Datenqualität, Regeln & Schwellen`, `Phase ${st.phase}`, `sig ${de(st.sig, 2)}`, `nächste ${nx.key} ${deMax(nx.spot, 2)} (${pcs(nx.distPct)})`,
+  const sum = [`${dqWarn.length ? '⚠ ' : ''}${t('Phasen, Datenqualität, Regeln & Schwellen')}`, `Phase ${st.phase}`, `sig ${de(st.sig, 2)}`, `${t('nächste')} ${nx.key} ${deMax(nx.spot, 2)} (${pcs(nx.distPct)})`,
     `U1 ${deMax(P.U1)} · L1 ${deMax(P.L1)} · S ${deMax(P.S)} · L2 ${deMax(P.L2)}`].join(' · ');
-  ctx.el.append(explainRow('rules', sum, [dq.length ? dataQualityBox(dq) : null, statusKv, sect('Regeln & Schwellen'), rulesTable]));
+  ctx.el.append(explainRow('rules', sum, [dq.length ? dataQualityBox(dq) : null, statusKv, sect(t('Regeln & Schwellen')), rulesTable]));
   // Holdings
   ctx.el.append(holdingsBox(ctx, d));
   { const hl = hlArg(ctx.args); if (hl) highlightRows(ctx.el, hl); } // Sprung aus ALERTS: GSW HL=EWG2
   // Charts
   const ch = d.chart, dates = ch.dates;
   const tradesBt = d.backtest.trades;
-  const btMarks = (valOf) => tradesBt.map((t) => ({ time: toTime(t.execDate), position: t.dir === 'Gold→Silber' ? 'aboveBar' : 'belowBar', color: t.dir === 'Gold→Silber' ? '#c0c0c0' : '#f2d21b', shape: t.dir === 'Gold→Silber' ? 'arrowDown' : 'arrowUp', text: t.dir === 'Gold→Silber' ? 'S' : 'G' }));
+  const btMarks = (valOf) => tradesBt.map((tr) => ({ time: toTime(tr.execDate), position: tr.dir === 'Gold→Silber' ? 'aboveBar' : 'belowBar', color: tr.dir === 'Gold→Silber' ? '#c0c0c0' : '#f2d21b', shape: tr.dir === 'Gold→Silber' ? 'arrowDown' : 'arrowUp', text: tr.dir === 'Gold→Silber' ? 'S' : 'G' }));
   const lots = [...d.book.open, ...d.book.closed];
   const ownMarks = lots.filter((l) => l.buyDate >= dates[0]).map((l) => ({ time: toTime(l.buyDate), position: 'belowBar', color: '#2fd36b', shape: 'circle', text: `K ${l.metal === 'gold' ? 'Au' : 'Ag'}` }));
   const sigHost = document.createElement('div'), ratioHost = document.createElement('div'), pxHost = document.createElement('div');
@@ -282,10 +282,10 @@ async function gsw(ctx) {
   const tabsHost = document.createElement('div'); ctx.el.append(tabsHost);
   const pts = (arr) => arr.map((v, i) => ({ time: toTime(dates[i]), value: v }));
   const LC = { U1: '#ff4a4a', L1: '#2fd36b', S: '#b469ff', L2: '#63a9ff' };
-  const LN = { U1: 'U1 Einstieg Silber', L1: 'L1 zurück in Gold', S: 'S Spike scharf', L2: 'L2 Spike-Exit' };
+  const LN = { U1: t('U1 Einstieg Silber'), L1: t('L1 zurück in Gold'), S: t('S Spike scharf'), L2: t('L2 Spike-Exit') };
   // Chart 1: das Signal
-  ctx.el.append(html(`<h4 class="gsw-chart-title" style="margin:8px 0 2px">① Signal sig mit Schwellen <span class="hint" style="margin:0;font-weight:normal">(y: sig in Spot-Einheiten = Unzen Silber je Unze Gold, aus GLD/SLV × k)</span></h4>`),
-    note('Hiernach handelt die Regel: über U1 Gold → Silber, unter L1 zurück in Gold; steigt sig im Silber über S, gilt bis zum Rückgang unter L2 der Spike-Modus. ▼ S / ▲ G = Wechsel im Backtest, ● K = eigene Käufe.'), sigHost,
+  ctx.el.append(html(`<h4 class="gsw-chart-title" style="margin:8px 0 2px">${esc(t('① Signal sig mit Schwellen'))} <span class="hint" style="margin:0;font-weight:normal">${esc(t('(y: sig in Spot-Einheiten = Unzen Silber je Unze Gold, aus GLD/SLV × k)'))}</span></h4>`),
+    note(t('Hiernach handelt die Regel: über U1 Gold → Silber, unter L1 zurück in Gold; steigt sig im Silber über S, gilt bis zum Rückgang unter L2 der Spike-Modus. ▼ S / ▲ G = Wechsel im Backtest, ● K = eigene Käufe.')), sigHost,
     legend([['#ffa028', 'sig'], ...['U1', 'L1', 'S', 'L2'].map((k) => [LC[k], `${LN[k]} (${deMax(P[k])})`, true])]));
   charts.push(multiChart(sigHost, [
     { title: 'sig', color: '#ffa028', data: pts(ch.sig), lines: [['U1', P.U1], ['L1', P.L1], ['S', P.S], ['L2', P.L2]].map(([k, v]) => ({ price: v, color: LC[k], title: `${k} ${v}` })), markers: [...btMarks(), ...ownMarks] },
@@ -295,36 +295,36 @@ async function gsw(ctx) {
   // Chart 2: dieselben Schwellen, übersetzt in das Kursverhältnis des Handelspaars (einklappbar, Charts erst beim Aufklappen)
   const isSpec = pair.id === 'GLDSLV';
   const ratioNodes = [
-    note(`Kurs ${pair.gold} geteilt durch Kurs ${pair.silver}, also „wie viele ${pair.silver} kostet ein ${pair.gold}“. Die gestrichelten Linien sind die Schwellen aus Chart ①, Tag für Tag in dieses Verhältnis umgerechnet: kreuzt die weiße Linie eine Schwelle, kreuzt sig sie auch. Nützlich, um Swap-Kurse fürs eigene Paar abzuschätzen${isSpec ? '; beim Spec-Paar GLD/SLV zeigt er dasselbe Bild wie ① in anderer Einheit' : ''}.`),
+    note(`${t('Kurs {g} geteilt durch Kurs {s}, also „wie viele {s} kostet ein {g}“. Die gestrichelten Linien sind die Schwellen aus Chart ①, Tag für Tag in dieses Verhältnis umgerechnet: kreuzt die weiße Linie eine Schwelle, kreuzt sig sie auch. Nützlich, um Swap-Kurse fürs eigene Paar abzuschätzen', { g: pair.gold, s: pair.silver })}${isSpec ? t('; beim Spec-Paar GLD/SLV zeigt er dasselbe Bild wie ① in anderer Einheit') : ''}.`),
     ratioHost,
-    legend([['#e6e6e6', `${pair.label} (Kursverhältnis)`], ...['U1', 'L1', 'S', 'L2'].map((k) => [LC[k], `${LN[k]} umgerechnet`, true])]),
+    legend([['#e6e6e6', `${pair.label} (${t('Kursverhältnis')})`], ...['U1', 'L1', 'S', 'L2'].map((k) => [LC[k], `${LN[k]} ${t('umgerechnet')}`, true])]),
   ];
-  ctx.el.append(collapsible('chart-ratio', `② Kursverhältnis ${pair.label} mit umgerechneten Schwellen (y: ${pair.gold} / ${pair.silver})`, ratioNodes, { onOpen: () => {
+  ctx.el.append(collapsible('chart-ratio', t('② Kursverhältnis {p} mit umgerechneten Schwellen (y: {g} / {s})', { p: pair.label, g: pair.gold, s: pair.silver }), ratioNodes, { onOpen: () => {
     const thr = [['U1', P.U1], ['L1', P.L1], ['S', P.S], ['L2', P.L2]].map(([k, v]) => ({ title: k, color: LC[k], width: 1, style: 2, lastValue: true, autoscale: false, data: pts(ch.kMed.map((km, i) => (v / km) * conv[i])) }));
     const c = multiChart(ratioHost, [
-      { title: `${pair.label}`, color: '#e6e6e6', data: pts(ratio), markers: btMarks(), guides: thr.map((t) => ({ data: t.data })) },
+      { title: `${pair.label}`, color: '#e6e6e6', data: pts(ratio), markers: btMarks(), guides: thr.map((g) => ({ data: g.data })) },
       ...thr,
     ], { height: 240, watermark: [`${pair.label}, 1D`] });
     charts.push(c);
   } }));
   // Chart 3: die beiden Kurse des Handelspaars
   const pxNodes = [
-    note(`Die Tagesschlusskurse der beiden gehandelten Instrumente: ${pair.gold} (Gold, linke Achse) und ${pair.silver} (Silber, rechte Achse), in ${cur}. Zwei Achsen, weil die Preise sehr verschieden hoch sind; ● K = eigene Käufe. Zeigt, wie sich die Bestände wertmäßig entwickelt haben.`),
+    note(t('Die Tagesschlusskurse der beiden gehandelten Instrumente: {g} (Gold, linke Achse) und {s} (Silber, rechte Achse), in {c}. Zwei Achsen, weil die Preise sehr verschieden hoch sind; ● K = eigene Käufe. Zeigt, wie sich die Bestände wertmäßig entwickelt haben.', { g: pair.gold, s: pair.silver, c: cur })),
     pxHost,
-    legend([['#f2d21b', `Gold ${pair.gold} (linke Achse, ${cur})`], ['#c0c0c0', `Silber ${pair.silver} (rechte Achse, ${cur})`]]),
+    legend([['#f2d21b', t('Gold {g} (linke Achse, {c})', { g: pair.gold, c: cur })], ['#c0c0c0', t('Silber {s} (rechte Achse, {c})', { s: pair.silver, c: cur })]]),
   ];
-  ctx.el.append(collapsible('chart-prices', `③ Kurse ${pair.gold} und ${pair.silver} (y: Kurs in ${cur})`, pxNodes, { onOpen: () => {
+  ctx.el.append(collapsible('chart-prices', t('③ Kurse {g} und {s} (y: Kurs in {c})', { g: pair.gold, s: pair.silver, c: cur }), pxNodes, { onOpen: () => {
     charts.push(multiChart(pxHost, [
       { title: `Gold ${pair.gold}`, color: '#f2d21b', data: pts(ch.pg), scale: 'left', markers: ownMarks.filter((m) => m.text.endsWith('Au')) },
-      { title: `Silber ${pair.silver}`, color: '#c0c0c0', data: pts(ch.ps), markers: ownMarks.filter((m) => m.text.endsWith('Ag')) },
+      { title: `${t('Silber')} ${pair.silver}`, color: '#c0c0c0', data: pts(ch.ps), markers: ownMarks.filter((m) => m.text.endsWith('Ag')) },
     ], { height: 240, watermark: [`${pair.gold} · ${pair.silver}, 1D`] }));
   } }));
   const gpBar = html('<span style="display:inline-flex;gap:6px;margin-left:12px"></span>');
-  for (const [m, t] of [['gold', pair.gold], ['silver', pair.silver]]) gpBar.append(btn(`GP ${t}`, 'Preischart mit Kauflinien der offenen Lots (GP-Overlay BUY=…)', () => ctx.go(gpCmd(t, d.book.open))));
+  for (const [m, tk] of [['gold', pair.gold], ['silver', pair.silver]]) gpBar.append(btn(`GP ${tk}`, t('Preischart mit Kauflinien der offenen Lots (GP-Overlay BUY=…)'), () => ctx.go(gpCmd(tk, d.book.open))));
   tabsHost.append(rangeTabs(charts, dates), gpBar);
-  ctx.el.append(sect(`Backtest-Wechsel mit diesen Parametern (${deDate(d.backtest.from)} – ${deDate(d.asOf)})`), tradesTable(tradesBt, cur, pair));
+  ctx.el.append(sect(t('Backtest-Wechsel mit diesen Parametern ({a} – {b})', { a: deDate(d.backtest.from), b: deDate(d.asOf) })), tradesTable(tradesBt, cur, pair));
   const m = d.backtest.metrics;
-  ctx.el.append(note(`Laufender Backtest ab ${deDate(m.startDate)} (10.000 ${cur}): Endwert ${money(m.endValue, cur)}, CAGR ${pc(m.cagr)}, MaxDD ${pc(m.maxdd)}, ${m.switches} Wechsel, ${pc(m.timeInSilver, 1)} der Zeit in Silber, ${deMax(m.goldOz, 3)} Gold-oz. Details und Optimierung: GSWBT.`));
+  ctx.el.append(note(t('Laufender Backtest ab {d} (10.000 {c}): Endwert {end}, CAGR {cagr}, MaxDD {dd}, {n} Wechsel, {silver} der Zeit in Silber, {oz} Gold-oz. Details und Optimierung: GSWBT.', { d: deDate(m.startDate), c: cur, end: money(m.endValue, cur), cagr: pc(m.cagr), dd: pc(m.maxdd), n: m.switches, silver: pc(m.timeInSilver, 1), oz: deMax(m.goldOz, 3) })));
   for (const n of (d.notes || []).filter((x) => !/^[⚠ℹ] Daten(korrektur|warnung)/.test(x))) ctx.el.append(note(n));
 }
 
@@ -343,20 +343,20 @@ function gpCmd(symbol, openLots) {
 
 function tradesTable(trades, cur, pair) {
   return table([...trades].reverse(), [
-    { key: 'signalDate', label: 'Signal', fmt: deDate },
-    { key: 'execDate', label: 'Ausführung', fmt: deDate },
-    { key: 'dir', label: 'Richtung', left: true },
-    { key: 'rule', label: 'Regel', left: true, cls: (v, r) => (r.lapsed ? 'down' : r.deferred ? 'warn' : '') },
+    { key: 'signalDate', label: t('Signal'), fmt: deDate },
+    { key: 'execDate', label: t('Ausführung'), fmt: deDate },
+    { key: 'dir', label: t('Richtung'), left: true },
+    { key: 'rule', label: t('Regel'), left: true, cls: (v, r) => (r.lapsed ? 'down' : r.deferred ? 'warn' : '') },
     { key: 'sig', label: 'sig', fmt: (v) => de(v, 2) },
     { key: 'ratioEtf', label: 'GLD/SLV', fmt: (v) => de(v, 4) },
     { key: 'execGold', label: `Kurs\n${pair.gold}`, fmt: (v) => de(v, 2) },
     { key: 'execSilver', label: `Kurs\n${pair.silver}`, fmt: (v) => de(v, 2) },
     { key: 'equityAfter', label: `Equity\n${cur}`, fmt: (v) => money(v) },
-    { key: 'goldOzAfter', label: 'Gold-oz\ndanach', fmt: (v) => de(v, 3) },
-    ...(trades.some((t) => 'tax' in t) ? [
-      { key: 'gain', label: `Gewinn\n${cur}`, fmt: (v, r) => (r.lapsed ? '—' : money(v)), title: 'Realisierter Gewinn des Swaps: Nettoerlös (nach Kosten) − eingesetzter Betrag der verkauften Position, in Paarwährung' },
-      { key: 'tax', label: `Steuer\n${cur}`, fmt: (v, r) => (r.lapsed ? '—' : r.taxFree ? 'frei (§23)' : money(v)), cls: (v, r) => (r.taxFree ? 'up' : v > 0 ? 'down' : ''), title: 'Steuer auf den Swap, aus dem Erlös bezahlt (weniger reinvestiert). frei (§23) = Verkauf ab „steuerfrei ab“. Keine Steuerberatung.' },
-      { key: 'lossPotAfter', label: `Verlust-\ntopf ${cur}`, fmt: (v, r) => (r.lapsed ? '—' : money(v)), title: 'Verlustvortrag nach diesem Swap (vereinfachter Verlusttopf)' },
+    { key: 'goldOzAfter', label: t('Gold-oz\ndanach'), fmt: (v) => de(v, 3) },
+    ...(trades.some((x) => 'tax' in x) ? [
+      { key: 'gain', label: `Gewinn\n${cur}`, fmt: (v, r) => (r.lapsed ? '—' : money(v)), title: t('Realisierter Gewinn des Swaps: Nettoerlös (nach Kosten) − eingesetzter Betrag der verkauften Position, in Paarwährung') },
+      { key: 'tax', label: `Steuer\n${cur}`, fmt: (v, r) => (r.lapsed ? '—' : r.taxFree ? t('frei (§23)') : money(v)), cls: (v, r) => (r.taxFree ? 'up' : v > 0 ? 'down' : ''), title: t('Steuer auf den Swap, aus dem Erlös bezahlt (weniger reinvestiert). frei (§23) = Verkauf ab „steuerfrei ab“. Keine Steuerberatung.') },
+      { key: 'lossPotAfter', label: `Verlust-\ntopf ${cur}`, fmt: (v, r) => (r.lapsed ? '—' : money(v)), title: t('Verlustvortrag nach diesem Swap (vereinfachter Verlusttopf)') },
     ] : []),
   ]);
 }
@@ -374,16 +374,16 @@ const profLabel = (p) => `${p.name}${p.pairId && p.pairId !== 'GLDSLV' ? ` · ${
 function profileFields(pairs, p) {
   const wrap = html('<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:4px 0"></div>');
   const pp = pairPicker(pairs, p); wrap.append(pp);
-  for (const [k, lab, tip] of PARAM_FIELDS) wrap.append(html(`<label title="${esc(tip)}">${esc(lab)} <input name="${k}" value="${esc(String(p.params?.[k] ?? ''))}" inputmode="decimal" style="width:52px"></label>`));
+  for (const [k, lab, tip] of PARAM_FIELDS) wrap.append(html(`<label title="${esc(t(tip))}">${esc(t(lab))} <input name="${k}" value="${esc(String(p.params?.[k] ?? ''))}" inputmode="decimal" style="width:52px"></label>`));
   wrap.append(html(`<label title="Erster Tag der Signal-/Backtest-Reihe (Spec: 2016-10-21); k startet dort">Start <input name="start" type="date" value="${esc(p.start || '2016-10-21')}"></label>`));
   wrap.append(html(`<label title="Haltefrist des Profils: in GSW Anzeige/Warnung je Lot ('steuerfrei ab' = Kauf + 1 Jahr + 1 Tag bei 365), in GSWBT die Swap-Sperre. Keine Steuerberatung; die Frist gilt nicht automatisch."><input type="checkbox" name="holdOn"${p.hold?.on ? ' checked' : ''}> Haltefrist / Sperre</label>`));
   wrap.append(html(`<label title="Tage (Default 365)">Tage <input name="holdDays" value="${esc(String(p.hold?.days ?? 365))}" inputmode="numeric" style="width:52px"></label>`));
-  const t = p.tax || {};
-  wrap.append(html(`<label title="Steuer im Backtest (GSWBT). Keine Steuerberatung.">Steuer <select name="taxMode">${TAX_MODES.map(([v, l]) => `<option value="${v}"${(t.mode || 'none') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`));
-  wrap.append(html(`<label title="Satz in % (Default 26,375 = 25 % + 5,5 % Soli)">Satz % <input name="taxRate" value="${esc(String(t.rate ?? 26.375))}" style="width:60px"></label>`));
-  wrap.append(html(`<label title="Pauschbetrag je Kalenderjahr (Default 0)">Pauschbetrag <input name="taxAllowance" value="${esc(String(t.allowance ?? 0))}" style="width:60px"></label>`));
-  wrap.append(html(`<label title="§23 nur bei Paaren mit Lieferanspruch (8PSG/8PSB). auto = an, wenn die Haltefrist-Option des Paars in den GSW-Einstellungen nicht ausdrücklich aus ist.">§23 <select name="taxP23">${['auto', 'on', 'off'].map((v) => `<option value="${v}"${(t.p23 || 'auto') === v ? ' selected' : ''}>${v === 'on' ? 'an' : v === 'off' ? 'aus' : 'auto'}</option>`).join('')}</select></label>`));
-  wrap.append(html(`<label title="Persönlicher Satz für §23 innerhalb der Frist; leer = wie Satz">§23-Satz % <input name="p23Rate" value="${esc(t.p23Rate == null ? '' : String(t.p23Rate))}" placeholder="wie oben" style="width:60px"></label>`));
+  const tx = p.tax || {};
+  wrap.append(html(`<label title="Steuer im Backtest (GSWBT). Keine Steuerberatung.">Steuer <select name="taxMode">${TAX_MODES.map(([v, l]) => `<option value="${v}"${(tx.mode || 'none') === v ? ' selected' : ''}>${esc(t(l))}</option>`).join('')}</select></label>`));
+  wrap.append(html(`<label title="Satz in % (Default 26,375 = 25 % + 5,5 % Soli)">Satz % <input name="taxRate" value="${esc(String(tx.rate ?? 26.375))}" style="width:60px"></label>`));
+  wrap.append(html(`<label title="Pauschbetrag je Kalenderjahr (Default 0)">Pauschbetrag <input name="taxAllowance" value="${esc(String(tx.allowance ?? 0))}" style="width:60px"></label>`));
+  wrap.append(html(`<label title="§23 nur bei Paaren mit Lieferanspruch (8PSG/8PSB). auto = an, wenn die Haltefrist-Option des Paars in den GSW-Einstellungen nicht ausdrücklich aus ist.">§23 <select name="taxP23">${['auto', 'on', 'off'].map((v) => `<option value="${v}"${(tx.p23 || 'auto') === v ? ' selected' : ''}>${v === 'on' ? 'an' : v === 'off' ? 'aus' : 'auto'}</option>`).join('')}</select></label>`));
+  wrap.append(html(`<label title="Persönlicher Satz für §23 innerhalb der Frist; leer = wie Satz">§23-Satz % <input name="p23Rate" value="${esc(tx.p23Rate == null ? '' : String(tx.p23Rate))}" placeholder="wie oben" style="width:60px"></label>`));
   wrap.append(html(`<label title="Freie Notiz zum Profil">Notiz <input name="note" value="${esc(p.note || '')}" style="width:220px"></label>`));
   const v = (n) => wrap.querySelector(`[name=${n}]`).value;
   wrap.read = () => {
@@ -398,7 +398,7 @@ function profileFields(pairs, p) {
 /** Ersatzansicht, wenn GSW nicht laden konnte (z. B. ungültiger Entwurf): Entwurf verwerfen, Profil wechseln. */
 async function profileFallback(ctx, hasDraft) {
   const box = document.createElement('div');
-  if (hasDraft) box.append(btn('Entwurf verwerfen', 'Ungespeicherte Änderungen verwerfen und das gespeicherte Profil laden', () => { clearDraft(); ctx.go('GSW'); }));
+  if (hasDraft) box.append(btn(t('Entwurf verwerfen'), t('Ungespeicherte Änderungen verwerfen und das gespeicherte Profil laden'), () => { clearDraft(); ctx.go('GSW'); }));
   try {
     const P = await api.get('/api/gsw/profiles');
     const sel = html(`<select>${P.profiles.map((p) => `<option value="${esc(p.id)}"${p.id === P.activeId ? ' selected' : ''}>${esc(profLabel(p))}</option>`).join('')}</select>`);
@@ -414,7 +414,7 @@ function profileBox(ctx, d) {
   const bar = html('<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"></div>');
   const sel = html(`<select name="profileId" title="Aktives Profil: bestimmt Paar, Signal-Schwellen, Swap-Levels im Chart und Haltefrist-Warnung">${PR.list.map((p) => `<option value="${esc(p.id)}"${p.id === PR.activeId ? ' selected' : ''}>${esc(profLabel(p))}</option>`).join('')}</select>`);
   sel.onchange = async () => {
-    if (PR.draft && !confirm('Ungespeicherte Änderungen verwerfen und Profil wechseln?')) { sel.value = PR.activeId; return; }
+    if (PR.draft && !confirm(t('Ungespeicherte Änderungen verwerfen und Profil wechseln?'))) { sel.value = PR.activeId; return; }
     try { await api.post('/api/gsw/profiles/activate', { id: sel.value }); clearDraft(); ctx.go('GSW'); } catch (e) { alert(`Nicht gewechselt: ${e.message}`); sel.value = PR.activeId; }
   };
   const lab = html('<label><strong>Profil</strong> </label>'); lab.append(sel); bar.append(lab);
@@ -426,12 +426,12 @@ function profileBox(ctx, d) {
     try { await api.put('/api/gsw/profiles', { id: A.id, profile: { ...vals, name: A.name } }); clearDraft(); ctx.go('GSW'); } catch (e) { alert(`Nicht gespeichert: ${e.message}`); }
   };
   const saveNew = async (vals) => {
-    const name = prompt('Name des neuen Profils:', `${A.name} (Kopie)`); if (!name) return;
+    const name = prompt(t('Name des neuen Profils:'), `${A.name} (Kopie)`); if (!name) return;
     try { await api.post('/api/gsw/profiles', { profile: { ...vals, name, snapshot: null }, activate: true }); clearDraft(); ctx.go('GSW'); } catch (e) { alert(`Nicht gespeichert: ${e.message}`); }
   };
   const discard = () => { clearDraft(); ctx.go('GSW'); };
   if (PR.draft) {
-    bar.append(btn('Überschreiben', 'Änderungen ins aktive Profil schreiben (data/gsw-profiles.json)', () => overwrite(E)), btn('Als neues Profil', 'Änderungen als neues Profil speichern und aktivieren; das bisherige Profil bleibt unverändert', () => saveNew(E)), btn('Verwerfen', 'Änderungen verwerfen, gespeichertes Profil laden', discard));
+    bar.append(btn(t('Überschreiben'), t('Änderungen ins aktive Profil schreiben (data/gsw-profiles.json)'), () => overwrite(E)), btn(t('Als neues Profil'), t('Änderungen als neues Profil speichern und aktivieren; das bisherige Profil bleibt unverändert'), () => saveNew(E)), btn(t('Verwerfen'), t('Änderungen verwerfen, gespeichertes Profil laden'), discard));
   }
   box.append(bar);
   if (A.snapshot) box.append(note(`Backtest-Snapshot: ${fmtSnap(A.snapshot)}`));
@@ -442,9 +442,9 @@ function profileBox(ctx, d) {
   const form = html('<form style="margin:4px 0"></form>');
   form.append(html(`<span class="hint" style="margin:0" title="Nicht änderbar (Spezifikation v3)">Signal: sig = (GLD/SLV) × Median<sub>w</sub>[(GC=F/SI=F)/(GLD/SLV)] · Yahoo Close</span>`), fields);
   const fbar = html('<div style="display:flex;gap:8px;flex-wrap:wrap;margin:4px 0"></div>');
-  const apply = html('<button type="submit">Anwenden (Vorschau)</button>'); apply.title = 'Werte sofort in GSW anzeigen, ohne zu speichern; danach Überschreiben, Als neues Profil oder Verwerfen';
-  fbar.append(apply, btn('Überschreiben', 'Formularwerte direkt ins aktive Profil speichern', () => overwrite(fields.read())), btn('Als neues Profil', 'Formularwerte als neues Profil speichern und aktivieren', () => saveNew(fields.read())),
-    btn('Spec-Werte', 'GLD/SLV, 90/82/100/66, Median 60, 0,1 %, Start 2016-10-21, ohne Haltefrist, ohne Steuer ins Formular (nichts gespeichert)', () => {
+  const apply = html('<button type="submit">Anwenden (Vorschau)</button>'); apply.title = t('Werte sofort in GSW anzeigen, ohne zu speichern; danach Überschreiben, Als neues Profil oder Verwerfen');
+  fbar.append(apply, btn(t('Überschreiben'), t('Formularwerte direkt ins aktive Profil speichern'), () => overwrite(fields.read())), btn(t('Als neues Profil'), t('Formularwerte als neues Profil speichern und aktivieren'), () => saveNew(fields.read())),
+    btn(t('Spec-Werte'), t('GLD/SLV, 90/82/100/66, Median 60, 0,1 %, Start 2016-10-21, ohne Haltefrist, ohne Steuer ins Formular (nichts gespeichert)'), () => {
       fields.pp.set({ pairId: 'GLDSLV', custom: {} });
       for (const [k, v] of Object.entries({ U1: 90, L1: 82, S: 100, L2: 66, window: 60, costPct: 0.1, start: '2016-10-21', holdDays: 365, taxMode: 'none', taxRate: 26.375, taxAllowance: 0, taxP23: 'auto', p23Rate: '' })) fields.querySelector(`[name=${k}]`).value = String(v);
       fields.querySelector('[name=holdOn]').checked = false;
@@ -455,8 +455,8 @@ function profileBox(ctx, d) {
   // Verwaltung: Aktivieren / Umbenennen / Löschen (aktives nicht löschbar)
   const man = html('<details style="margin:4px 0"><summary>Profile verwalten</summary></details>');
   man.append(table(PR.list.map((p) => ({ ...p, active: p.id === PR.activeId })), [
-    { key: 'name', label: 'Profil', left: true, fmt: (v, r) => `${v}${r.active ? ' (aktiv)' : ''}` },
-    { key: 'pairId', label: 'Paar', left: true },
+    { key: 'name', label: t('Profil'), left: true, fmt: (v, r) => `${v}${r.active ? ' (aktiv)' : ''}` },
+    { key: 'pairId', label: t('Paar'), left: true },
     { key: 'snapshot', label: 'Snapshot', left: true, fmt: (v) => fmtSnap(v) || '—' },
     { key: '_a', label: '', html: true, left: true, fmt: (_, r) => `<span class="ibtns">${r.active ? '' : iconBtn('data-gsw-pact', r.id, '▶', 'Aktivieren')}${iconBtn('data-gsw-pren', r.id, '✎', 'Umbenennen / Notiz')}${r.active ? '' : iconBtn('data-gsw-pdel', r.id, '✕', 'Löschen (mit Rückfrage)', 'del')}</span>` },
   ]));
@@ -465,9 +465,9 @@ function profileBox(ctx, d) {
     const id = b.dataset.gswPact || b.dataset.gswPren || b.dataset.gswPdel; if (!id) return;
     const p = PR.list.find((x) => x.id === id);
     try {
-      if (b.dataset.gswPact) { if (PR.draft && !confirm('Ungespeicherte Änderungen verwerfen?')) return; await api.post('/api/gsw/profiles/activate', { id }); clearDraft(); ctx.go('GSW'); }
-      else if (b.dataset.gswPren) { const name = prompt('Profilname:', p.name); if (!name || name === p.name) return; await api.put('/api/gsw/profiles', { id, profile: { name } }); ctx.go('GSW'); }
-      else if (b.dataset.gswPdel) { if (id === PR.activeId) return alert('Das aktive Profil kann nicht gelöscht werden.'); if (!confirm(`Profil „${p.name}“ wirklich löschen?`)) return; await api.post('/api/gsw/profiles/delete', { id }); ctx.go('GSW'); }
+      if (b.dataset.gswPact) { if (PR.draft && !confirm(t('Ungespeicherte Änderungen verwerfen?'))) return; await api.post('/api/gsw/profiles/activate', { id }); clearDraft(); ctx.go('GSW'); }
+      else if (b.dataset.gswPren) { const name = prompt(t('Profilname:'), p.name); if (!name || name === p.name) return; await api.put('/api/gsw/profiles', { id, profile: { name } }); ctx.go('GSW'); }
+      else if (b.dataset.gswPdel) { if (id === PR.activeId) return alert(t('Das aktive Profil kann nicht gelöscht werden.')); if (!confirm(`Profil „${p.name}“ wirklich löschen?`)) return; await api.post('/api/gsw/profiles/delete', { id }); ctx.go('GSW'); }
     } catch (err) { alert(err.message); }
   });
   det.append(man);
@@ -487,36 +487,36 @@ function holdingsBox(ctx, d) {
   box.append(sect(`Holdings (GSW-Buch, profilunabhängig) · Profil: ${d.profile?.effective?.name || '—'}${d.profile?.draft ? ' (geändert)' : ''} · ${B.open.length} offen · Gold ${money(B.valueBy.gold, cur)} · Silber ${money(B.valueBy.silver, cur)}`));
   if (B.open.length) {
     const tb = table(B.open, [
-      { key: 'metal', label: 'Metall', left: true, fmt: metalName },
+      { key: 'metal', label: t('Metall'), left: true, fmt: metalName },
       { key: 'symbol', label: 'Symbol', left: true },
-      { key: 'action', label: 'Signal/Aktion', html: true, left: true, sort: false, title: 'Was die Regel (aktives Profil, aktuelles sig) für dieses Lot sagt. Rot = Swap fällig (Buch-Metall weicht vom Regel-Metall ab), orange = fällig, aber Haltefrist läuft, violett = Spike-Modus halten, grün = halten. Zweite Zeile: Abstand von sig zur nächsten Schwelle.', fmt: (v) => actionCell(v) },
-      { key: 'qty', label: 'Stück', fmt: (v) => deMax(v, 6) },
-      { key: 'buyPrice', label: 'Kauf-\nkurs', fmt: (v) => de(v, 4) },
-      { key: 'buyDate', label: 'Kauf-\ndatum', fmt: deDate },
-      ...(d.holdMin?.enabled ? [{ key: 'taxFreeFrom', label: 'steuerfrei ab\nResttage', title: 'Erster Tag nach Ablauf der optionalen Haltefrist (bei 365 Tagen: Kaufdatum + 1 Kalenderjahr + 1 Tag). Resttage bis dahin. Farbig, solange die Frist läuft. Keine Steuerberatung; die Frist gilt nicht automatisch.', html: true, fmt: (v, r) => {
+      { key: 'action', label: t('Signal/Aktion'), html: true, left: true, sort: false, title: t('Was die Regel (aktives Profil, aktuelles sig) für dieses Lot sagt. Rot = Swap fällig (Buch-Metall weicht vom Regel-Metall ab), orange = fällig, aber Haltefrist läuft, violett = Spike-Modus halten, grün = halten. Zweite Zeile: Abstand von sig zur nächsten Schwelle.'), fmt: (v) => actionCell(v) },
+      { key: 'qty', label: t('Stück'), fmt: (v) => deMax(v, 6) },
+      { key: 'buyPrice', label: t('Kauf-\nkurs'), fmt: (v) => de(v, 4) },
+      { key: 'buyDate', label: t('Kauf-\ndatum'), fmt: deDate },
+      ...(d.holdMin?.enabled ? [{ key: 'taxFreeFrom', label: t('steuerfrei ab\nResttage'), title: t('Erster Tag nach Ablauf der optionalen Haltefrist (bei 365 Tagen: Kaufdatum + 1 Kalenderjahr + 1 Tag). Resttage bis dahin. Farbig, solange die Frist läuft. Keine Steuerberatung; die Frist gilt nicht automatisch.'), html: true, fmt: (v, r) => {
         const until = r.taxFreeFrom || (r.buyDate ? holdUnlockDate(r.buyDate, d.holdMin.days) : null);
         if (!until) return '—';
         const rest = r.restDays ?? restHoldDays(r.buyDate, todayIso(), d.holdMin.days);
         const on = r.inHold ?? (rest > 0);
         return `<span class="${on ? 'down' : ''}" title="${esc(`steuerfrei ab ${deDate(until)}${on ? ` · noch ${rest} Tage` : ' · Frist abgelaufen'}`)}">${deDate(until)}<br>${on ? `${rest} Tage` : 'abgelaufen'}</span>`;
       } }] : []),
-      { key: 'last', label: 'Letzter\nSchluss', fmt: (v) => de(v, 4), title: 'Letzter Tagesschluss (Yahoo)' },
-      { key: 'value', label: 'Wert', fmt: (v) => money(v) },
-      { key: 'pnl', label: 'P&L', fmt: (v) => money(v), cls: (v) => (v > 0 ? 'up' : v < 0 ? 'down' : ''), title: 'Wert − (Stück × Kaufkurs + Kaufgebühr)' },
+      { key: 'last', label: t('Letzter\nSchluss'), fmt: (v) => de(v, 4), title: t('Letzter Tagesschluss (Yahoo)') },
+      { key: 'value', label: t('Wert'), fmt: (v) => money(v) },
+      { key: 'pnl', label: 'P&L', fmt: (v) => money(v), cls: (v) => (v > 0 ? 'up' : v < 0 ? 'down' : ''), title: t('Wert − (Stück × Kaufkurs + Kaufgebühr)') },
       { key: 'pnlPct', label: 'P&L\n%', fmt: (v) => pcs(v), cls: (v) => (v > 0 ? 'up' : v < 0 ? 'down' : '') },
-      { key: 'buyFees', label: 'Geb.', fmt: (v) => (v ? de(v, 2) : '—'), title: 'Kaufgebühr (absolut, Lot-Währung)' },
-      { key: 'currency', label: 'Währ.', left: true },
-      { key: 'note', label: 'Notiz', left: true, short: 24 },
+      { key: 'buyFees', label: t('Geb.'), fmt: (v) => (v ? de(v, 2) : '—'), title: t('Kaufgebühr (absolut, Lot-Währung)') },
+      { key: 'currency', label: t('Währ.'), left: true },
+      { key: 'note', label: t('Notiz'), left: true, short: 24 },
       { key: '_a', label: '', html: true, left: true, fmt: (_, r) => `<span class="ibtns">${iconBtn('data-gsw-go', gpCmd(r.symbol, B.open), 'GP', `Chart mit Kauflinie: ${gpCmd(r.symbol, B.open)}`, 'txt')}${iconBtn('data-gsw-sell', r.id, '⏏', 'Verkaufen (auch Teilverkauf)')}${iconBtn('data-gsw-edit', r.id, '✎', 'Bearbeiten')}${iconBtn('data-gsw-del', r.id, '✕', 'Löschen', 'del')}</span>` },
     ]);
     box.append(tb);
-  } else box.append(note('Keine offenen Lots. Lege unten einen Kauf an (z. B. den aktuellen Bestand).'));
+  } else box.append(note(t('Keine offenen Lots. Lege unten einen Kauf an (z. B. den aktuellen Bestand).')));
   // Swap-Knopf
   const fromMetal = B.metal === 'gold' || B.metal === 'silver' ? B.metal : null;
   const swapBar = html('<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0"></div>');
   for (const from of ['gold', 'silver']) {
     const has = B.open.some((l) => l.metal === from);
-    const b = btn(`Swap ${metalName(from)} → ${metalName(from === 'gold' ? 'silver' : 'gold')}`, has ? 'Alle offenen Lots dieses Metalls verkaufen, Erlös nach Kosten vollständig ins andere Metall (Dialog mit vorbelegten Kursen)' : 'Keine offenen Lots dieses Metalls', () => swapDialog(from));
+    const b = btn(`Swap ${metalName(from)} → ${metalName(from === 'gold' ? 'silver' : 'gold')}`, has ? t('Alle offenen Lots dieses Metalls verkaufen, Erlös nach Kosten vollständig ins andere Metall (Dialog mit vorbelegten Kursen)') : t('Keine offenen Lots dieses Metalls'), () => swapDialog(from));
     b.disabled = !has; if (fromMetal === from && d.hint?.level === 'due') b.style.outline = '2px solid #ff4a4a';
     swapBar.append(b);
   }
@@ -543,7 +543,7 @@ function holdingsBox(ctx, d) {
       const fd = Object.fromEntries(new FormData(f)); const k = num(fd.costPct) / 100;
       let gross = 0; for (const l of lots) gross += l.qty * num(fd[`sp_${l.symbol}`]);
       const qty = (gross * (1 - k) * (1 - k)) / num(fd.toPrice);
-      f.querySelector('.gsw-preview').textContent = Number.isFinite(qty) && qty > 0 ? `Erlös ${money(gross)} ${cur} → ≈ ${deMax(qty, 6)} ${fd.toSymbol} (Kosten ≈ ${money(gross - gross * (1 - k) * (1 - k))})` : 'Kurse prüfen';
+      f.querySelector('.gsw-preview').textContent = Number.isFinite(qty) && qty > 0 ? `Erlös ${money(gross)} ${cur} → ≈ ${deMax(qty, 6)} ${fd.toSymbol} (Kosten ≈ ${money(gross - gross * (1 - k) * (1 - k))})` : t('Kurse prüfen');
       const w = f.querySelector('.gsw-hold-warn');
       w.textContent = '';
       if (d.holdMin?.enabled) {
@@ -558,7 +558,7 @@ function holdingsBox(ctx, d) {
       }
     };
     f.addEventListener('input', preview); preview();
-    f.append(btn('Abbrechen', '', () => dlgHost.replaceChildren()));
+    f.append(btn(t('Abbrechen'), '', () => dlgHost.replaceChildren()));
     f.onsubmit = (e) => {
       e.preventDefault();
       const fd = Object.fromEntries(new FormData(f));
@@ -574,8 +574,8 @@ function holdingsBox(ctx, d) {
     if (!id) return;
     e.stopPropagation();
     const lot = [...B.open, ...B.closed].find((l) => l.id === id); if (!lot) return;
-    if (del) { if (confirm(`Lot ${lot.symbol} (${deMax(lot.qty)} Stück, Kauf ${deDate(lot.buyDate)}) löschen?`)) post({ action: 'DELETE', id }, 'Löschen'); return; }
-    if (ro) { if (confirm(`Lot ${lot.symbol} wieder öffnen?`)) post({ action: 'REOPEN', id }, 'Wieder öffnen'); return; }
+    if (del) { if (confirm(`Lot ${lot.symbol} (${deMax(lot.qty)} Stück, Kauf ${deDate(lot.buyDate)}) löschen?`)) post({ action: 'DELETE', id }, t('Löschen')); return; }
+    if (ro) { if (confirm(`Lot ${lot.symbol} wieder öffnen?`)) post({ action: 'REOPEN', id }, t('Wieder öffnen')); return; }
     const host = e.target.closest('[data-gsw-hist]') ? histDlg : dlgHost;
     if (sell) { lotForm(lot, 'SELL', host); return; }
     if (ed) lotForm(lot, 'EDIT', host);
@@ -595,7 +595,7 @@ function holdingsBox(ctx, d) {
         <label title="Kaufgebühr absolut in Lot-Währung (leer = 0)">Geb. <input name="buyFees" value="${esc(lot.buyFees ? String(lot.buyFees) : '')}" inputmode="decimal" style="width:60px"></label>
         ${lot.status === 'closed' ? `<label>Verkauf <input name="sellDate" type="date" value="${esc(lot.sellDate || '')}"></label><label>Kurs <input name="sellPrice" value="${esc(String(lot.sellPrice ?? ''))}" style="width:80px"></label><label title="Verkaufsgebühr absolut (leer = 0)">Geb. <input name="sellFees" value="${esc(lot.sellFees ? String(lot.sellFees) : '')}" inputmode="decimal" style="width:60px"></label>` : ''}
         <input name="currency" value="${esc(lot.currency)}" style="width:44px"><input name="note" value="${esc(lot.note || '')}" placeholder="Notiz" style="width:140px"><button type="submit">Speichern</button></form>`);
-    f.append(btn('Abbrechen', '', () => host.replaceChildren()));
+    f.append(btn(t('Abbrechen'), '', () => host.replaceChildren()));
     if (mode === 'SELL' && d.holdMin?.enabled) {
       const warnSell = () => {
         const fd = Object.fromEntries(new FormData(f));
@@ -612,7 +612,7 @@ function holdingsBox(ctx, d) {
     f.onsubmit = (e) => {
       e.preventDefault(); const fd = Object.fromEntries(new FormData(f));
       if (mode === 'SELL' && !confirm(`Verkauf ${lot.symbol}: ${fd.qty || lot.qty} Stück zu ${fd.sellPrice}?`)) return;
-      post({ action: mode, id: lot.id, ...fd }, mode === 'SELL' ? 'Verkauf' : 'Bearbeiten');
+      post({ action: mode, id: lot.id, ...fd }, mode === 'SELL' ? t('Verkauf') : t('Bearbeiten'));
     };
     host.replaceChildren(f);
   }
@@ -627,10 +627,10 @@ function holdingsBox(ctx, d) {
     <input name="currency" value="${esc(cur)}" style="width:44px"><input name="note" placeholder="Notiz" style="width:120px"><button type="submit">Kaufen</button></form>`);
   const mSel = buy.querySelector('[name=metal]');
   mSel.onchange = () => { const s = mSel.value === 'gold' ? pair.gold : pair.silver; buy.querySelector('[name=symbol]').value = s; buy.querySelector('[name=buyPrice]').value = String(lastOf(s) ?? ''); };
-  buy.onsubmit = (e) => { e.preventDefault(); const fd = Object.fromEntries(new FormData(buy)); post({ action: 'BUY', ...fd, costPct: d.params.costPct }, 'Kauf'); };
+  buy.onsubmit = (e) => { e.preventDefault(); const fd = Object.fromEntries(new FormData(buy)); post({ action: 'BUY', ...fd, costPct: d.params.costPct }, t('Kauf')); };
   box.append(buy);
   box.append(historySection(ctx, d, histDlg));
-  box.append(note('Buch: data/gsw-book.json (getrennt vom RSL-Buch). Swap = alle offenen Lots eines Metalls zum angegebenen Kurs verkaufen, Erlös × (1 − Kosten) × (1 − Kosten) / Kaufkurs = neue Stückzahl, wie im Backtest. Haltefrist (falls eingeschaltet): Warnung, kein Block.'));
+  box.append(note(t('Buch: data/gsw-book.json (getrennt vom RSL-Buch). Swap = alle offenen Lots eines Metalls zum angegebenen Kurs verkaufen, Erlös × (1 − Kosten) × (1 − Kosten) / Kaufkurs = neue Stückzahl, wie im Backtest. Haltefrist (falls eingeschaltet): Warnung, kein Block.')));
   return box;
 }
 
@@ -734,7 +734,7 @@ async function gswbt(ctx) {
   form.append(taxRow);
   const s0 = { ...(activeP?.params || { U1: 90, L1: 82, S: 100, L2: 66, window: 60, costPct: 0.1 }), ...(saved.single || {}) };
   const singleRow = html('<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;width:100%"><strong title="Ein Lauf mit festen Parametern (ohne Grid)">Einzellauf</strong></div>');
-  for (const [k, lab, tip] of PARAM_FIELDS) singleRow.append(html(`<label title="${esc(tip)}">${esc(lab)} <input name="s_${k}" value="${esc(String(s0[k] ?? ''))}" inputmode="decimal" style="width:52px"></label>`));
+  for (const [k, lab, tip] of PARAM_FIELDS) singleRow.append(html(`<label title="${esc(t(tip))}">${esc(t(lab))} <input name="s_${k}" value="${esc(String(s0[k] ?? ''))}" inputmode="decimal" style="width:52px"></label>`));
   singleRow.append(btn('Einzellauf', 'Backtest mit diesen festen Parametern (Paar, Zeitraum, Sperre, Steuer wie oben)', () => runSingleNow()), btn('Als Profil speichern', 'Einzellauf rechnen und als Profil speichern (Name abfragen, Kennzahlen als Snapshot)', () => runSingleNow(true)));
   form.append(singleRow);
   const run = html('<button type="submit">Backtest starten</button>');
@@ -904,10 +904,10 @@ function metricsTable(rows, cur, withParams = false) {
 }
 
 /** Erläuterung der Steuer-Einstellung eines Laufs (keine Steuerberatung). */
-function taxNote(t) {
+function taxNote(tx) {
   const rate = (x) => `${de(x * 100, 3)} %`;
-  const p23 = t.p23 ? ` §23 aktiv (Paar mit Lieferanspruch): Gewinne ab „steuerfrei ab“ (Anschaffung + 1 Jahr + 1 Tag) steuerfrei, davor ${rate(t.p23Rate)} (eigentlich persönlicher Satz).` : ' Abgeltungsteuer auf jeden Swap-Gewinn (§23-Frist nicht angewandt).';
-  return `Keine Steuerberatung. Steuer: ${rate(t.rate)} (25 % + 5,5 % Soli, ohne Kirchensteuer)${t.allowance ? `, Pauschbetrag ${de(t.allowance, 0)} je Jahr` : ''}.${p23} Swap = Verkauf + Neukauf; Steuer aus dem Erlös, Verluste in einen vereinfachten Verlusttopf. Liquidationssteuer separat (fiktiver Verkauf am Ende). Währungseffekte ignoriert: Gewinn in Paarwährung, nicht in EUR.`;
+  const p23 = tx.p23 ? ` §23 aktiv (Paar mit Lieferanspruch): Gewinne ab „steuerfrei ab“ (Anschaffung + 1 Jahr + 1 Tag) steuerfrei, davor ${rate(tx.p23Rate)} (eigentlich persönlicher Satz).` : ' Abgeltungsteuer auf jeden Swap-Gewinn (§23-Frist nicht angewandt).';
+  return `Keine Steuerberatung. Steuer: ${rate(tx.rate)} (25 % + 5,5 % Soli, ohne Kirchensteuer)${tx.allowance ? `, Pauschbetrag ${de(tx.allowance, 0)} je Jahr` : ''}.${p23} Swap = Verkauf + Neukauf; Steuer aus dem Erlös, Verluste in einen vereinfachten Verlusttopf. Liquidationssteuer separat (fiktiver Verkauf am Ende). Währungseffekte ignoriert: Gewinn in Paarwährung, nicht in EUR.`;
 }
 
 export default [

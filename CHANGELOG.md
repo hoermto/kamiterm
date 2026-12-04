@@ -5,6 +5,7 @@ Alle nennenswerten Änderungen am Terminal. Versionsnummer: nur in `package.json
 ## [1.9.1] – in Arbeit
 
 ### Neue Funktionen
+- **Sprache: GSW großteils zweisprachig:** Kopf, Signal-Basis, Phasen/Regeln & Schwellen, Charts mit Legenden, Holdings-Spalten, Swap-Knöpfe, Profil-Knöpfe und Hinweise; Datumsformat nach Sprache. Noch deutsch: Profilfeld-Texte, Kauf- und Historien-Formular, GSWBT und die Texte vom GSW-Server (Hinweis Regel vs. Buch, Signal/Aktion je Lot).
 - **Sprache: RSLBT, MPUT und RRG zweisprachig** (Formular, Walk-Forward, Ergebnis, Married-Put-Tabelle, Sektorrotation).
 - **DES › Kurschart:** unter dem Profil der GP-Chart als eigener Abschnitt (gleicher Baustein: Zeiträume, Kerzen/Linie, Studien, LIVE, Wasserzeichen; Standard 1Y).
 - **SETTINGS in der App-Leiste:** zählt wie jede andere App (Auto-Rangfolge nach Nutzung, in der eigenen Leiste wählbar); der ⚙-Knopf bleibt zusätzlich.
