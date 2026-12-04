@@ -1,6 +1,7 @@
 // Amber Terminal: four panels, each with its own command line, plus the global one at the top.
 // The global command runs in the active panel. Your layout is saved to the data folder.
 import { isTyping } from "./shortcuts.js";
+import { t, dateLocale } from "./i18n.js";
 import { APP_VERSION } from "./version.js";
 import { installUpdate } from "./update-install.js";
 import { api, esc, px, pct, cls } from "./api.js";
@@ -25,6 +26,13 @@ import {
 const $ = (s, el = document) => el.querySelector(s);
 const grid = $("#grid");
 if ($("#appVer")) $("#appVer").textContent = `v${APP_VERSION}`;
+// Fixed texts of the page (index.html is English); again after a language switch.
+function shellTexts() {
+  const g = $("#gInput");
+  if (g) g.placeholder = t("Type a ticker or a function, then GO.  Try  WEI  ·  AAPL DES  ·  TOP  ·  GC  ·  HELP");
+  if ($("#appVer")) $("#appVer").title = t("Amber Terminal version (CHANGELOG.md)");
+  for (const p of panels) p.labels();
+}
 const LAYOUTS = { 1: "one", 2: "two", 4: "" };
 const DEFAULT = ["WEI", "TOP", "SPX INDEX GP", "ECO"];
 
@@ -85,7 +93,7 @@ addEventListener("amber:sec-contact", () => (secContactSet = null));
 function secHint(panel) {
   const p = document.createElement("p");
   p.className = "hint";
-  p.innerHTML = `<span class="amber">No SEC contact email set.</span> This screen loads data from SEC EDGAR, which asks every program for a contact email. Without one, SEC may slow down or refuse the requests and figures go missing. <a href="#">Set it in SETTINGS › Data sources</a>`;
+  p.innerHTML = `<span class="amber">${esc(t("No SEC contact email set."))}</span> ${esc(t("This screen loads data from SEC EDGAR, which asks every program for a contact email. Without one, SEC may slow down or refuse the requests and figures go missing."))} <a href="#">${esc(t("Set it in SETTINGS › Data sources"))}</a>`;
   p.querySelector("a").onclick = (e) => { e.preventDefault(); panel.run("SETTINGS"); };
   return p;
 }
@@ -99,9 +107,10 @@ class Panel {
     this.cleanups = [];
     const el = document.createElement("section");
     el.className = "panel";
-    el.innerHTML = `<div class="pbar"><span class="pnum">${i + 1}</span><form class="pcmd" autocomplete="off"><input spellcheck="false" placeholder="ticker, function, GO"></form><button class="pbtn" data-a="export" title="Download every table on this screen as one CSV file, for Excel">Export</button><button class="pbtn" data-a="back" title="Back (Esc)">◂</button><button class="pbtn" data-a="max" title="Full screen">▢</button></div><div class="ptitle"><span class="fn"></span><span class="sec"></span></div><div class="pbody"></div><div class="pfoot"><span class="src"></span><span class="asof"></span></div>`;
+    el.innerHTML = `<div class="pbar"><span class="pnum">${i + 1}</span><form class="pcmd" autocomplete="off"><input spellcheck="false"></form><button class="pbtn" data-a="export"></button><button class="pbtn" data-a="back">◂</button><button class="pbtn" data-a="max">▢</button></div><div class="ptitle"><span class="fn"></span><span class="sec"></span></div><div class="pbody"></div><div class="pfoot"><span class="src"></span><span class="asof"></span></div>`;
     this.el = el;
     this.input = $("input", el);
+    this.labels();
     this.body = $(".pbody", el);
     $("form", el).onsubmit = (e) => {
       e.preventDefault();
@@ -117,25 +126,35 @@ class Panel {
     $(".ptitle", el).ondblclick = () => el.classList.toggle("max");
   }
 
+  // Texts of the panel bar; again after a language switch (SETTINGS › Language).
+  labels() {
+    if (!this.cmd) this.input.placeholder = t("ticker, function, GO");
+    const ex = $('[data-a="export"]', this.el);
+    ex.textContent = t("Export");
+    ex.title = t("Download every table on this screen as one CSV file, for Excel");
+    $('[data-a="back"]', this.el).title = t("Back (Esc)");
+    $('[data-a="max"]', this.el).title = t("Full screen");
+  }
+
   // Every table on the screen, one CSV file, named <FUNCTION>-<security>-<date>.csv.
   exportCsv() {
     const blocks = tableBlocks(this.body);
     if (!blocks.length)
       return toast(
-        "This screen has no tables to export. HP shows a price history as a table.",
+        t("This screen has no tables to export. HP shows a price history as a table."),
         true,
       );
     const sec = this.subject ? bbgCode(this.subject) : "";
-    const heading = `${this.fn} ${this.fname}${sec ? `, ${sec}` : ""}, exported ${new Date().toLocaleString()}`;
+    const heading = `${this.fn} ${t(this.fname)}${sec ? `, ${sec}` : ""}, ${t("exported {when}", { when: new Date().toLocaleString() })}`;
     downloadText(
       csvName(this.fn, sec),
       buildCsv(blocks, {
         heading,
-        footer: this.srcText ? `Source: ${this.srcText}` : "",
+        footer: this.srcText ? `${t("Source")}: ${this.srcText}` : "",
       }),
     );
     toast(
-      `Exported ${blocks.length} table${blocks.length > 1 ? "s" : ""} to ${csvName(this.fn, sec)}`,
+      t(blocks.length > 1 ? "Exported {n} tables to {file}" : "Exported {n} table to {file}", { n: blocks.length, file: csvName(this.fn, sec) }),
     );
   }
 
@@ -170,10 +189,10 @@ class Panel {
     if (!fn) fn = defaultFn(this.sec);
     const f = FUNCS[fn];
     if (!f)
-      return toast(`No function called ${fn}. Type HELP for the list.`, true);
+      return toast(t("No function called {fn}. Type HELP for the list.", { fn }), true);
     if (f.needs && !this.sec)
       return toast(
-        `${fn} needs a security first, for example AAPL US EQUITY ${fn}.`,
+        t("{fn} needs a security first, for example AAPL US EQUITY {fn}.", { fn }),
         true,
       );
     const subject = f.needs ? this.sec : null;
@@ -192,11 +211,11 @@ class Panel {
         try {
           c();
         } catch {}
-      $(".fn", this.el).textContent = `${fn}  ${f.name}`;
+      $(".fn", this.el).textContent = `${fn}  ${t(f.name)}`;
       $(".sec", this.el).textContent = subject ? subject.name || subject.raw : "";
       $(".src", this.el).textContent = "";
       $(".asof", this.el).textContent = "";
-      this.body.innerHTML = `<div class="loading">Loading ${esc(f.name)}</div>`;
+      this.body.innerHTML = `<div class="loading">${esc(t("Loading {name}", { name: t(f.name) }))}</div>`;
     }
     const token = quiet ? {} : (this.token = {});
     if (quiet) this.quietToken = token;
@@ -227,7 +246,7 @@ class Panel {
         s.innerHTML = linkSources(this.srcText);
         s.title = this.srcText;
         $(".asof", this.el).textContent =
-          `as of ${new Date().toLocaleTimeString()}`;
+          t("as of {time}", { time: new Date().toLocaleTimeString(dateLocale()) });
       },
       setTitle: (t) => ($(".sec", this.el).textContent = t),
       go: (c) => this.run(c),
@@ -275,7 +294,7 @@ class Panel {
       await f.render(ctx);
     } catch (e) {
       if (token === this.token)
-        this.body.innerHTML = `<div class="err">${esc(e.message)}</div><div class="hint">Type HELP for functions, or DATA to see where each screen's data comes from.</div>`;
+        this.body.innerHTML = `<div class="err">${esc(e.message)}</div><div class="hint">${esc(t("Type HELP for functions, or DATA to see where each screen's data comes from."))}</div>`;
     }
     if (usesSec && !(await hasSecContact()) && token === this.token) this.body.prepend(secHint(this));
     save();
@@ -328,7 +347,7 @@ function showSuggest(input, keep = false) {
     funcs
       .map(
         (f) =>
-          `<div data-id="${f.id}"><b>${f.id}</b><span>${esc(f.name)}</span></div>`,
+          `<div data-id="${f.id}"><b>${f.id}</b><span>${esc(t(f.name))}</span></div>`,
       )
       .join("");
   [...box.children].forEach((d, i) => d.classList.toggle("sel", i === sugIdx));
@@ -431,15 +450,15 @@ function renderKeys() {
   const usage = getUsage();
   const apps = barApps(getPrefs(), usage, barCandidates(FUNCS));
   const yellow = YELLOW.map(
-    (k) => `<button class="key" data-k="${k}"${fkeyOf[k] ? ` title="${fkeyOf[k]} on the keyboard"` : ""}>${fkeyOf[k] ? `<small>${fkeyOf[k]}</small>` : ""}${k}</button>`,
+    (k) => `<button class="key" data-k="${k}"${fkeyOf[k] ? ` title="${esc(t("{key} on the keyboard", { key: fkeyOf[k] }))}"` : ""}>${fkeyOf[k] ? `<small>${fkeyOf[k]}</small>` : ""}${k}</button>`,
   );
   const fns = apps.map((k) => {
-    const tip = [FUNCS[k]?.name, fkeyOf[k] ? `${fkeyOf[k]} on the keyboard` : "", usage[k] ? `used ${usage[k]}×` : ""].filter(Boolean).join(" · ");
+    const tip = [FUNCS[k]?.name ? t(FUNCS[k].name) : "", fkeyOf[k] ? t("{key} on the keyboard", { key: fkeyOf[k] }) : "", usage[k] ? t("used {n}×", { n: usage[k] }) : ""].filter(Boolean).join(" · ");
     return `<button class="key fn" data-k="${esc(k)}" title="${esc(tip)}">${fkeyOf[k] ? `<small>${fkeyOf[k]}</small>` : ""}${esc(k)}</button>`;
   });
   $("#keys").innerHTML =
     [...yellow, ...fns].join("") +
-    `<span style="flex:1"></span><button class="key fn" data-k="SETTINGS" title="Settings: colours, name, top-bar apps">⚙</button><button class="key fn quit" data-q="1" title="Quit: stop Amber Terminal and close the window">⏻</button><button class="key fn" data-l="1">1</button><button class="key fn" data-l="2">2</button><button class="key fn" data-l="4">4</button>`;
+    `<span style="flex:1"></span><button class="key fn" data-k="SETTINGS" title="${esc(t("Settings: colours, name, top-bar apps"))}">⚙</button><button class="key fn quit" data-q="1" title="${esc(t("Quit: stop Amber Terminal and close the window"))}">⏻</button><button class="key fn" data-l="1">1</button><button class="key fn" data-l="2">2</button><button class="key fn" data-l="4">4</button>`;
 }
 renderKeys();
 // Re-rank only when the bar's settings change, not on every launch (keys would jump under the mouse);
@@ -452,11 +471,12 @@ onPrefs((p) => {
   const m = shownMode();
   if (m === modeShown && p.lang === langShown) return;
   modeShown = m;
+  if (p.lang !== langShown) shellTexts();
   langShown = p.lang;
   for (const p of panels) if (p.cmd && p.el.style.display !== "none") p.quietRefresh();
 });
 onPrefs((p) => {
-  const sig = JSON.stringify(p.bar);
+  const sig = JSON.stringify([p.bar, p.lang]);
   if (sig !== barSig) { barSig = sig; renderKeys(); }
 });
 $("#keys").onclick = (e) => {
@@ -475,11 +495,11 @@ $("#keys").onclick = (e) => {
 // Quit (⏻): stop the server, then close the window. A browser tab that may not be closed by script
 // shows a "stopped" page instead.
 async function quitApp() {
-  if (!window.confirm("Quit Amber Terminal?\n\nThe server stops; alerts don't fire until you start it again with start.bat.")) return;
+  if (!window.confirm(`${t("Quit Amber Terminal?")}\n\n${t("The server stops; alerts don't fire until you start it again with start.bat.")}`)) return;
   try { window.amberEvents?.close(); } catch {}
   try { await api.post("/api/shutdown"); } catch {}
-  document.title = "Amber Terminal stopped";
-  document.body.innerHTML = `<div class="stopped"><b>${esc($(".brand .logo")?.textContent || "AMBER")} TERMINAL</b> stopped.<br><span class="hint">You can close this window. Start it again with start.bat.</span></div>`;
+  document.title = t("Amber Terminal stopped");
+  document.body.innerHTML = `<div class="stopped"><b>${esc($(".brand .logo")?.textContent || "AMBER")} TERMINAL</b> ${esc(t("stopped."))}<br><span class="hint">${esc(t("You can close this window. Start it again with start.bat."))}</span></div>`;
   setTimeout(() => window.close(), 300);
 }
 
@@ -516,16 +536,16 @@ async function tape() {
       lists = st?.amberWatch?.lists || {};
       hold = h?.codes || [];
     }
-    const t = tapeItems(p, lists, hold);
-    const { rows } = await api.fn("board", { symbols: t.items.map(([, s]) => s).join(",") });
-    const run = t.items.map(([n, s]) => {
+    const tp = tapeItems(p, lists, hold);
+    const { rows } = await api.fn("board", { symbols: tp.items.map(([, s]) => s).join(",") });
+    const run = tp.items.map(([n, s]) => {
       const r = rows[s] || {};
       return `<span><b>${esc(n)}</b>${px(r.price)}${delayTag(r)} <span class="${cls(r.changePct)}">${pct(r.changePct)}</span></span>`;
     }).join("");
     const el = $("#tape");
     el.innerHTML = run + run;
-    el.dataset.source = t.source;
-    el.title = t.fallback ? "Ticker tape: Standard (the chosen watchlists are empty)" : t.source === "watch" ? `Ticker tape: ${p.tapeLists.join(", ")}${t.capped ? ` (first ${t.items.length})` : ""}` : "Ticker tape: Standard";
+    el.dataset.source = tp.source;
+    el.title = tp.fallback ? t("Ticker tape: Standard (the chosen watchlists are empty)") : tp.source === "watch" ? `${t("Ticker tape")}: ${p.tapeLists.join(", ")}${tp.capped ? ` (${t("first {n}", { n: tp.items.length })})` : ""}` : t("Ticker tape: Standard");
   } catch {} finally {
     tapeBusy = false;
     if (tapeAgain) { tapeAgain = false; tape(); }
@@ -533,9 +553,9 @@ async function tape() {
 }
 tape();
 setInterval(tape, 60e3);
-let tapeKey = JSON.stringify([getPrefs().tapeSource, getPrefs().tapeLists]);
+let tapeKey = JSON.stringify([getPrefs().tapeSource, getPrefs().tapeLists, getPrefs().lang]);
 onPrefs((p) => {
-  const k = JSON.stringify([p.tapeSource, p.tapeLists]);
+  const k = JSON.stringify([p.tapeSource, p.tapeLists, p.lang]);
   if (k !== tapeKey) { tapeKey = k; tape(); }
 });
 addEventListener("amber:watch", () => { if (getPrefs().tapeSource === "watch") tape(); });
@@ -586,18 +606,18 @@ function listenForAlerts() {
     }
     // bell:false = in SETTINGS › Benachrichtigungen › Glocke abgewählt: kein Popup, nur Liste
     if (a.bell !== false) {
-      toast(a.text, false, 12e3, jumpOpts({ kind: "price", symbol: a.symbol, title: `Kursalarm ${a.symbol || ""}` }));
+      toast(a.text, false, 12e3, jumpOpts({ kind: "price", symbol: a.symbol, title: t("Price alert {symbol}", { symbol: a.symbol || "" }).trim() }));
       try {
         if (window.Notification?.permission === "granted")
-          new Notification("Amber Terminal alert", { body: a.text });
+          new Notification(t("Amber Terminal alert"), { body: a.text });
       } catch {}
     }
     window.dispatchEvent(new CustomEvent("amber:alert", { detail: a }));
   });
   // Klick aufs Alarm-Popup: passende App im aktiven Panel (gleiche Zuordnung wie die Zeilen in ALERTS)
 const jumpOpts = (row) => {
-  const t = alertTarget(row);
-  return t ? { onClick: () => panels[state.active].run(t.cmd), title: `Öffnen in ${t.label}` } : {};
+  const tg = alertTarget(row);
+  return tg ? { onClick: () => panels[state.active].run(tg.cmd), title: t("Open in {app}", { app: tg.label }) } : {};
 };
 // Status-Alarme (GSW-Swap fällig/gebucht/entfallen, RSL-Verkaufssignal, neuer Kauf-Kandidat): Popup wie Kursalarme
   es.addEventListener("status-alert", (e) => {
@@ -636,7 +656,7 @@ $("#alertBadge")?.addEventListener("click", () => panels[state.active].run("ALER
 // Update warning: the server checks the git repo once a day (lib/updater.js). A newer version shows as a badge
 // next to the version, plus one notice per session. Click the badge to check again now; the notice then shows
 // again. An installable update ("available") gets an "Install & restart" button in the notice.
-const INSTALL = { label: "Install & restart", title: "Install the new version now and restart the terminal (data/ is kept)", run: () => installUpdate(toast) };
+const INSTALL = { get label() { return t("Install & restart"); }, get title() { return t("Install the new version now and restart the terminal (data/ is kept)"); }, run: () => installUpdate(toast) };
 function showUpdate(st, { force = false } = {}) {
   const b = $("#updBadge");
   if (!b || !st) return;
@@ -648,15 +668,15 @@ function showUpdate(st, { force = false } = {}) {
   b.classList.toggle("blocked", st.state === "blocked");
   const list = (st.commits || []).slice(0, 8).map((c) => `• ${c.subject}`).join("\n");
   const how = st.state === "blocked"
-    ? `Not installed automatically: ${st.reason}.`
-    : "Install it now, or later with start.bat.";
-  b.title = `${st.behind == null ? "Newer version" : `${st.behind} new commit(s)`} on ${st.branch}. ${how}\n${list}\nChecked ${new Date(st.checkedAt).toLocaleString()} · click to check again${st.state === "available" ? " and install" : ""}`;
+    ? t("Not installed automatically: {reason}.", { reason: st.reason })
+    : t("Install it now, or later with start.bat.");
+  b.title = `${st.behind == null ? t("Newer version") : t("{n} new commit(s)", { n: st.behind })} ${t("on {branch}", { branch: st.branch })}. ${how}\n${list}\n${t("Checked {when}", { when: new Date(st.checkedAt).toLocaleString() })} · ${st.state === "available" ? t("click to check again and install") : t("click to check again")}`;
   try {
     const seen = sessionStorage.getItem("amber.updSeen");
     if (seen !== st.remote) sessionStorage.setItem("amber.updSeen", st.remote || "1");
     else if (!force) return;
   } catch {}
-  toast(`Update available${v}${st.behind == null ? "" : ` (${st.behind} commit(s))`}. ${how}`, false, 20e3,
+  toast(`${t("Update available")}${v}${st.behind == null ? "" : ` (${t("{n} commit(s)", { n: st.behind })})`}. ${how}`, false, 20e3,
     st.state === "available" ? { action: INSTALL } : {});
 }
 api.get("/api/update").then(showUpdate).catch(() => {});
@@ -664,9 +684,9 @@ $("#updBadge")?.addEventListener("click", async () => {
   try {
     const st = await api.post("/api/update/check");
     showUpdate(st, { force: true });
-    if (!(st?.state === "available" || st?.state === "blocked")) toast(st?.state === "uptodate" ? "Amber Terminal is up to date." : `Update check: ${st?.reason || st?.state}`);
+    if (!(st?.state === "available" || st?.state === "blocked")) toast(st?.state === "uptodate" ? t("Amber Terminal is up to date.") : `${t("Update check")}: ${st?.reason || st?.state}`);
   } catch (e) {
-    toast(`Update check failed: ${e.message}`, true);
+    toast(t("Update check failed: {msg}", { msg: e.message }), true);
   }
 });
 
@@ -712,6 +732,7 @@ for (let i = 0; i < 4; i++) {
   panels.push(p);
   grid.append(p.el);
 }
+shellTexts();
 try {
   const s = (await api.get("/api/state"))?.amber;
   if (s?.panels?.length === 4)

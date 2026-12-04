@@ -115,9 +115,9 @@ async function render(ctx) {
 
 export default [
   {
-    id: 'ALERTS', name: 'Alarme · Kurs- und Status-Alarme mit Quittieren', group: 'Workspace', needs: false,
-    help: 'Gemeinsame Liste: Kursalarme (ALRT) und Status-Alarme – GSW: Swap fällig, Swap gebucht, aufgeschobener Swap entfallen; RSL26: Verkaufssignal einer offenen Position (Rang-/RRG-Exit, RS < Benchmark, Trailing-Stop), neuer Kauf-Kandidat für einen freien Slot. Klick auf eine Zeile öffnet die App dazu (RSL26 mit hervorgehobenem Ticker, GSW mit hervorgehobenem Lot-Symbol, Kursalarm als Kurschart GP). Quittieren einzeln oder alle; der rote Zähler oben zeigt die unquittierten. Prüfung stündlich, nach EU- (17:45) und US-Schluss (22:20, Berlin) und nach neuen Kursen, oder „Jetzt prüfen“. „Reset all alerts“ löscht alle Status-Alarme und gespeicherten Stände, schaltet ausgelöste „einmalig“-Kursalarme wieder aktiv und meldet danach den aktuellen Zustand neu. Regel: kein oder anderer Stand → neue Meldung (auch beim allerersten Lauf). Glocke (Popup + 🔔) je Typ abwählbar; abgewählte stehen mit 🔕 in der Liste. Mail/Telegram: SETTINGS › Benachrichtigungen.',
-    source: 'data/alert-log.json (Kursalarme), data/status-alerts.json (Status-Alarme); GSW-Buch, RSL-Buch, Kurse aus dem Cache',
+    id: 'ALERTS', name: 'Alerts · price and status alerts with acknowledge', group: 'Workspace', needs: false,
+    help: 'One list: price alerts (ALRT) and status alerts – GSW: swap due, swap booked, postponed swap dropped; RSL26: sell signal of an open position (rank/RRG exit, RS < benchmark, trailing stop), new buy candidate for a free slot. Clicking a row opens the app for it (RSL26 with the ticker highlighted, GSW with the lot symbol highlighted, a price alert as price chart GP). Acknowledge one or all; the red counter at the top shows the unacknowledged ones. Checked hourly, after the EU (17:45) and US close (22:20, Berlin) and after new prices, or “Check now”. “Reset all alerts” deletes all status alerts and saved states, turns triggered “once” price alerts back on and then reports the current state again. Rule: no or a different state → new message (also on the very first run). The bell (popup + 🔔) can be turned off per type; those turned off are listed with 🔕. Mail/Telegram: SETTINGS › Notifications.',
+    source: 'data/alert-log.json (price alerts), data/status-alerts.json (status alerts); GSW book, RSL book, prices from the cache',
     render,
   },
 ];

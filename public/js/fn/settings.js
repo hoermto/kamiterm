@@ -15,7 +15,7 @@ import { EXCHANGES, DEFAULT_CLOCKS, CLOCKS_MAX, sessionState } from "../markets-
 import { TAPE_SOURCES, TAPE_HOLD, tapeItems } from "../tape-core.js";
 import { SETTINGS_TABS, SECTION_TAB, DEFAULT_TAB, TAB_STORE_KEY, pickTab, nextTab } from "../settings-tabs.js";
 
-const fname = (id) => FUNCS[id]?.name || "";
+const fname = (id) => (FUNCS[id]?.name ? t(FUNCS[id].name) : "");
 const btn = (label, onclick, title = "") => {
   const b = document.createElement("button");
   b.type = "button";

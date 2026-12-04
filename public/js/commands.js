@@ -4,6 +4,7 @@
 import { FUNCS } from "./fn/index.js";
 
 import { YELLOW, INDICES, GENERICS, toSecurity } from "./securities.js";
+import { t } from "./i18n.js";
 export { YELLOW, INDICES, GENERICS, toSecurity };
 
 // Split input into a security part and a function, the way the terminal reads it.
@@ -89,7 +90,7 @@ export function suggestions(input) {
     .pop();
   if (!w) return [];
   return Object.values(FUNCS)
-    .filter((f) => f.id.startsWith(w) || f.name.toUpperCase().includes(w))
+    .filter((f) => f.id.startsWith(w) || f.name.toUpperCase().includes(w) || t(f.name).toUpperCase().includes(w))
     .sort(
       (a, b) =>
         (b.id.startsWith(w) ? 1 : 0) - (a.id.startsWith(w) ? 1 : 0) ||

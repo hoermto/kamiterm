@@ -140,7 +140,7 @@ test('EU universes: HDAX replaces DAX tab, STOXX 600 added, research defaults', 
 
 test('shortcut overview covers every key handled in app.js', () => {
   const keys = SHORTCUTS.map((s) => s[1]).join(' | ');
-  for (const k of ['Enter', '/', 'Tab', 'Esc', '◂', 'Strg/Cmd + 1 … 4', 'F1', '?', 'F2', 'F8', 'F9', 'F10', 'F11']) assert.ok(keys.includes(k), k);
+  for (const k of ['Enter', '/', 'Tab', 'Esc', '◂', 'Ctrl/Cmd + 1 … 4', 'F1', '?', 'F2', 'F8', 'F9', 'F10', 'F11']) assert.ok(keys.includes(k), k);
   const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
   for (const k of ['"Escape"', '"ArrowDown"', '"Tab"', '"Enter"', '"F1"', '"/"', '"?"']) assert.ok(app.includes(k), k);
   assert.equal(isTyping({ tagName: 'input' }), true);

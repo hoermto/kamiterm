@@ -523,7 +523,7 @@ export default [
   {
     id: "W",
     name: "Watchlist monitor",
-    help: "Auto-Watchlist W:HOLD (auch W HOLD oder Reiter W:HOLD): alle aktuell gehaltenen Symbole aus RSL-Buch, GSW-Buch und PORT, live berechnet, Spalte Quelle, nicht editierbar; jede Buchung zieht automatisch nach. FVSCAN W:HOLD scannt sie.",
+    help: "Auto watchlist W:HOLD (also W HOLD or the W:HOLD tab): every symbol held right now in the RSL book, the GSW book and PORT, worked out live, with a source column, not editable; every booking updates it. FVSCAN W:HOLD scans it.",
     group: "Workspace",
     source:
       "Yahoo Finance prices (some exchanges delayed 15 minutes), crypto live from Binance. Your list is saved on this computer",

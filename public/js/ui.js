@@ -1,8 +1,8 @@
 // Building blocks for function screens: tables, key-value grids, tabs and charts, all in the terminal's look.
-import { esc } from "./api.js";
+import { esc, px } from "./api.js";
 import { periodPnl, niceTicks } from "./equity-pnl.js";
 import { titlesOnAxis } from "./chart-labels.js";
-import { dateLocale, locale } from "./i18n.js";
+import { dateLocale, locale, t } from "./i18n.js";
 
 // cols: [{ key, label, left, fmt(v,row) -> text, cls(v,row) -> class, html: true, sort: false (not sortable),
 //         short: n (plain-text cells longer than n chars become n+'…' with title=full text; html:true is left alone) }]
@@ -23,7 +23,7 @@ export function table(rows, cols, { onRow, max = 500, sorted = null, onSort = nu
       const lab = String(c.label ?? "");
       const tip0 = c.title || (lab.includes("\n") ? lab.replace(/\n/g, " ") : "");
       const can = onSort && c.sort !== false;
-      const tip = can ? `${tip0 ? `${tip0} · ` : ""}click to sort` : tip0;
+      const tip = can ? `${tip0 ? `${tip0} · ` : ""}${t("click to sort")}` : tip0;
       const mark = sorted?.col === i ? (sorted.dir === "asc" ? " ▲" : " ▼") : "";
       return `<th class="${c.left ? "l" : ""}"${can ? ` data-sort="${i}" style="cursor:pointer"` : ""}${tip ? ` title="${esc(tip)}"` : ""}>${lab.split("\n").map(esc).join("<br>")}${mark}</th>`;
     })
@@ -173,8 +173,8 @@ export function createChart(host, options = {}) {
     rightPriceScale: { ...(options.rightPriceScale || {}), borderColor: css("--line") },
     leftPriceScale: { ...(options.leftPriceScale || {}), borderColor: css("--line") },
     timeScale: { ...(options.timeScale || {}), borderColor: css("--line") },
-    // month names on the time axis and the crosshair date in the chosen language
-    localization: { locale: dateLocale(), ...(options.localization || {}) },
+    // month names on the time axis, the crosshair date and the price axis in the chosen language (1.234,56 | 1,234.56)
+    localization: { locale: dateLocale(), priceFormatter: (v) => px(v), ...(options.localization || {}) },
   };
   const chart = titlesOnAxis(window.LightweightCharts.createChart(host, opts));
   const add = chart.addSeries.bind(chart);
@@ -298,10 +298,10 @@ export function equityChart(host, seriesList, { storeKey = "equity", height = 26
     plot.replaceChildren();
     legend.replaceChildren();
     bar.replaceChildren(
-      group("Ansicht", [["curve", "Kurve", "Equity-Verlauf"], ["Y", "P&L Jahr", "Gewinn/Verlust je Kalenderjahr"], ["M", "P&L Monat", "Gewinn/Verlust je Monat"]], () => st.view, (v) => (st.view = v)),
+      group(t("View"), [["curve", t("Curve"), t("Equity over time")], ["Y", t("P&L year"), t("Profit/loss per calendar year")], ["M", t("P&L month"), t("Profit/loss per month")]], () => st.view, (v) => (st.view = v)),
       st.view === "curve"
-        ? group("Y-Achse", [["lin", "Linear"], ["log", "Log", "Logarithmische Y-Achse: gleiche %-Bewegung = gleiche Höhe"]], () => st.scale, (v) => (st.scale = v))
-        : group("Einheit", [["abs", cur || "Betrag", "P&L als Betrag"], ["pct", "%", "P&L in % des Periodenstarts (inkl. Einzahlungen der Periode)"]], () => st.unit, (v) => (st.unit = v)),
+        ? group(t("Y axis"), [["lin", t("Linear")], ["log", "Log", t("Logarithmic Y axis: the same % move = the same height")]], () => st.scale, (v) => (st.scale = v))
+        : group(t("Unit"), [["abs", cur || t("Amount"), t("P&L as an amount")], ["pct", "%", t("P&L in % of the period start (incl. the period's deposits)")]], () => st.unit, (v) => (st.unit = v)),
     );
     if (st.view === "curve") {
       line = lineChart(plot, seriesList);
@@ -316,7 +316,7 @@ export function equityChart(host, seriesList, { storeKey = "equity", height = 26
       // „Y auto“: Y-Achse wieder an den sichtbaren Zeitraum anpassen (nach Ziehen an der Achse)
       const ay = document.createElement("button");
       ay.type = "button"; ay.className = "tab"; ay.textContent = "Y auto";
-      ay.title = "Y-Achse automatisch an den sichtbaren Zeitraum anpassen (Doppelklick auf die Achse geht auch)";
+      ay.title = t("Fit the Y axis to the visible period again (double-clicking the axis works too)");
       ay.onclick = () => line?.chart.priceScale("right").applyOptions({ autoScale: true });
       bar.append(ay);
       line.chart.applyOptions({ localization: { priceFormatter: (v) => v.toLocaleString(locale(), { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : 2 }) } });
@@ -341,7 +341,7 @@ export function equityChart(host, seriesList, { storeKey = "equity", height = 26
       const sum = tot.reduce((a, r) => a + r.pnl, 0);
       const pos = tot.filter((r) => r.pnl > 0).length;
       const item = document.createElement("span");
-      item.innerHTML = `<i style="background:${themeColor(s.color)}"></i>${esc(s.title)}: Σ ${esc(fmtPnl(sum, false))} · ${pos}/${tot.length} positiv`;
+      item.innerHTML = `<i style="background:${themeColor(s.color)}"></i>${esc(s.title)}: Σ ${esc(fmtPnl(sum, false))} · ${esc(t("{pos}/{n} positive", { pos, n: tot.length }))}`;
       legend.append(item);
     }
   };
@@ -389,7 +389,7 @@ function pnlBarsSvg(rows, { w, h, pct, unit }) {
       const v = val(r);
       if (!Number.isFinite(v)) return;
       const y0 = y(Math.max(0, v)), y1 = y(Math.min(0, v));
-      const tip = `${p} · ${s.title}: ${fmtPnl(r.pnl, false)} (${fmtPnl(r.pct, true)})${r.flow ? ` · Einzahlungen ${fmtPnl(r.flow, false)}` : ""}`;
+      const tip = `${p} · ${s.title}: ${fmtPnl(r.pnl, false)} (${fmtPnl(r.pct, true)})${r.flow ? ` · ${t("deposits")} ${fmtPnl(r.flow, false)}` : ""}`;
       parts.push(`<rect x="${gx + j * bw}" y="${y0}" width="${Math.max(1, bw - 1)}" height="${Math.max(1, y1 - y0)}" fill="${s.color}" fill-opacity="${v < 0 ? 0.6 : 1}"><title>${esc(tip)}</title></rect>`);
       if (showVals) parts.push(`<text x="${gx + j * bw + bw / 2}" y="${v < 0 ? y1 + 11 : y0 - 3}" text-anchor="middle" fill="${s.color}" font-size="9">${esc(fmtAxis(v, pct))}</text>`);
     });
@@ -487,13 +487,13 @@ export function downloadText(name, text, type = "text/csv;charset=utf-8") {
 export function delayTag(q) {
   const min = Number(q?.delayMin);
   if (!(min > 0)) return "";
-  const t = q.asOf == null ? null : new Date(typeof q.asOf === "number" && q.asOf < 1e12 ? q.asOf * 1000 : q.asOf);
-  let text = `delayed ${min} min`;
-  if (t && Number.isFinite(+t)) {
-    const hm = t.toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" });
-    text = `delayed, ${t.toDateString() === new Date().toDateString() ? hm : `${t.toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })} ${hm}`}`;
+  const at = q.asOf == null ? null : new Date(typeof q.asOf === "number" && q.asOf < 1e12 ? q.asOf * 1000 : q.asOf);
+  let text = t("delayed {min} min", { min });
+  if (at && Number.isFinite(+at)) {
+    const hm = at.toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" });
+    text = `${t("delayed")}, ${at.toDateString() === new Date().toDateString() ? hm : `${at.toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })} ${hm}`}`;
   }
-  return ` <span class="delay" data-noexp title="The source runs ${min} minutes behind the market">${text}</span>`;
+  return ` <span class="delay" data-noexp title="${esc(t("The source runs {min} minutes behind the market", { min }))}">${text}</span>`;
 }
 
 // ---------- source links ----------
@@ -559,7 +559,7 @@ export const isLive = () => {
 export function liveTab(onChange) {
   const b = document.createElement("button");
   b.className = `tab${isLive() ? " on" : ""}`;
-  b.title = "Live prices: refresh every 5 seconds and flash each change";
+  b.title = t("Live prices: refresh every 5 seconds and flash each change");
   b.textContent = "LIVE";
   b.onclick = () => {
     const on = !isLive();

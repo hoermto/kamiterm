@@ -4,6 +4,7 @@
 import { api, esc, px, pct, cls } from "./api.js";
 import { tabs, priceChart, html, liveTab, isLive, liveBar, tickClass, LIVE_MS, delayTag, themeColor } from "./ui.js";
 import { compute } from "../lib/indicators.js";
+import { t } from "./i18n.js";
 
 // Range → [bar size, bars shown]. 10Y on weekly bars, MAX on monthly bars.
 export const RANGES = {
@@ -24,7 +25,7 @@ const STUDIES = [
   { id: "SMA200", label: "SMA 200", color: "#ff5ec8" },
   { id: "EMA20", label: "EMA 20", color: "#f2d21b" },
   { id: "BB", label: "Bollinger 20,2", color: "#b48cff" },
-  { id: "VOL", label: "Volume", color: "#8c8c8c" },
+  { id: "VOL", label: "Volume", color: "#8c8c8c" }, // labels go through t() where shown
   { id: "RSI", label: "RSI 14", color: "#ffbf66" },
   { id: "MACD", label: "MACD 12,26,9", color: "#3ee0c5" },
 ];
@@ -211,8 +212,8 @@ export async function ohlcChart(ctx, host, {
   for (const s of STUDIES) {
     const b = document.createElement("button");
     b.className = `tab${on.includes(s.id) ? " on" : ""}`;
-    b.title = `Show or hide ${s.label}`;
-    b.innerHTML = `<span style="color:${themeColor(s.color)}">■</span> ${esc(s.label)}`;
+    b.title = t("Show or hide {study}", { study: t(s.label) });
+    b.innerHTML = `<span style="color:${themeColor(s.color)}">■</span> ${esc(t(s.label))}`;
     b.onclick = () => {
       const i = on.indexOf(s.id);
       if (i >= 0) on.splice(i, 1);
@@ -239,7 +240,7 @@ export async function ohlcChart(ctx, host, {
     current?.remove();
     box.innerHTML = "";
     const bars = res.candles;
-    if (!bars.length) { current = null; box.append(html(`<p class="hint">No price data for this range.</p>`)); return; }
+    if (!bars.length) { current = null; box.append(html(`<p class="hint">${esc(t("No price data for this range."))}</p>`)); return; }
     current = priceChart(box, { type });
     const from = Math.max(0, bars.length - shown);
     const vis = bars.slice(from);
@@ -265,7 +266,7 @@ export async function ohlcChart(ctx, host, {
       if (!ctx.live() || gone) return;
       current?.remove();
       current = null;
-      box.replaceChildren(html(`<p class="hint">Price chart not available: ${esc(e.message)}</p>`));
+      box.replaceChildren(html(`<p class="hint">${esc(t("Price chart not available: {msg}", { msg: e.message }))}</p>`));
       return;
     }
     if (!ctx.live() || gone) return;
@@ -281,7 +282,7 @@ export async function ohlcChart(ctx, host, {
     const bars = res.candles;
     const last = bars.at(-1), first = bars[Math.max(0, bars.length - shown)];
     const move = last && first ? ((last.close - first.open) / first.open) * 100 : null;
-    quote.innerHTML = `${esc(res.symbol)}  last <b class="amber ${flash}">${px(last?.close)}</b>${delayTag(res)}  <span class="${cls(move)}">${pct(move)}</span> over ${range}${live && isLive() ? `  <span class="up">LIVE</span>` : ""}`;
+    quote.innerHTML = `${esc(res.symbol)}  ${esc(t("last"))} <b class="amber ${flash}">${px(last?.close)}</b>${delayTag(res)}  <span class="${cls(move)}">${pct(move)}</span> ${esc(t("over {range}", { range }))}${live && isLive() ? `  <span class="up">LIVE</span>` : ""}`;
   }
   // LIVE: every 5 seconds the latest price moves the last bar (or opens a new one on intraday ranges).
   async function tick() {

@@ -299,7 +299,7 @@ export default [
     name: "Price graph",
     group: "Charts",
     needs: true,
-    help: "Linien per BUY=150.20@2026-11-09 STOP=120.16 TRAIL=20 SRC=RSL (auch CHART/GRAPH/PRICE); geschlossene Position zusätzlich SELL=171.50@2026-12-01 (Marker V). Mehrere Lots kommagetrennt; Datum hinter @ ist optional. Ohne diese Parameter keine Overlay-Linien — GP sucht nicht selbst in den Holdings.",
+    help: "Lines with BUY=150.20@2026-11-09 STOP=120.16 TRAIL=20 SRC=RSL (also CHART/GRAPH/PRICE); a closed position adds SELL=171.50@2026-12-01 (marker V). Several lots comma-separated; the date after @ is optional. Without these parameters no overlay lines — GP does not look into the holdings itself.",
     source:
       "Exchange and Yahoo price history (crypto live, stocks may be delayed). Optional overlays: BUY=/STOP=/TRAIL=/SRC= on the command (see HELP).",
     render: (ctx) =>

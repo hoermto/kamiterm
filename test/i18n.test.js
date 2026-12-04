@@ -56,3 +56,16 @@ test('i18n completeness: every t("…") in the code has a German entry with the 
   const bad = Object.entries(de).filter(([k, v]) => holes(k) !== holes(v)).map(([k]) => k);
   assert.deepEqual(bad, [], 'placeholders differ');
 });
+
+test('i18n: every function name, help line, source, group and shortcut has a German entry', async () => {
+  const de = dictionary('de');
+  const { FUNCS } = await import('../public/js/fn/index.js');
+  const { SHORTCUTS } = await import('../public/js/shortcuts.js');
+  const texts = new Set();
+  for (const f of Object.values(FUNCS)) for (const k of ['name', 'help', 'source', 'group']) if (f[k]) texts.add(f[k]);
+  for (const [g, k, d] of SHORTCUTS) { texts.add(g); texts.add(d); if (/[a-z]{3}/.test(k)) texts.add(k); }
+  // codes and key names stay as they are (RSL26, GSW, ALERTS, Enter, Esc, Tab)
+  const same = (s) => /^[A-Z0-9]+$/.test(s) || ['Enter', 'Esc', 'Tab'].includes(s);
+  const missing = [...texts].filter((s) => !same(s) && !Object.hasOwn(de, s));
+  assert.deepEqual(missing, [], `missing in public/i18n/de/*.js:\n${missing.join('\n')}`);
+});
