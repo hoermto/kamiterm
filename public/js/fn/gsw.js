@@ -739,7 +739,7 @@ async function gswbt(ctx) {
   form.append(singleRow);
   const run = html(`<button type="submit">${t('Backtest starten')}</button>`);
   form.append(run, btn('Spec-Grid', t('Grid wie v3 grid.py (15.570 Hybrid-Zellen)'), () => { for (const [k, v] of Object.entries({ U1: '78-96/1', gap: '2,3,4,5,6,8,10,12,14', S: '92-112/2', L2: '60-78/2', window: '60', costPct: '0.1' })) form.querySelector(`[name=g_${k}]`).value = v; }));
-  ctx.el.append(form, note(t(t(t('Signal fix aus GLD/SLV + GC=F/SI=F. Ausführung, Equity und Kosten mit den Kursen des gewählten Paars (Paarwährung, Start 10.000). Zelle mit L2 < L1 und S > U1. Auswahl = max. Nachbarschaftsmittel der End-Unzen (±1 Gitterschritt je Achse), nicht die Zelle mit dem höchsten Rohwert. Haltefrist als Swap-Sperre (optional): Zustandsmaschine unverändert, nur die Ausführung wird aufgeschoben oder entfällt.')))));
+  ctx.el.append(form, note(t('Signal fix aus GLD/SLV + GC=F/SI=F. Ausführung, Equity und Kosten mit den Kursen des gewählten Paars (Paarwährung, Start 10.000). Zelle mit L2 < L1 und S > U1. Auswahl = max. Nachbarschaftsmittel der End-Unzen (±1 Gitterschritt je Achse), nicht die Zelle mit dem höchsten Rohwert. Haltefrist als Swap-Sperre (optional): Zustandsmaschine unverändert, nur die Ausführung wird aufgeschoben oder entfällt.')));
   const status = document.createElement('div'), singleHost = document.createElement('div'), out = document.createElement('div');
   ctx.el.append(status, singleHost, out);
   const singleCharts = [];
@@ -755,7 +755,7 @@ async function gswbt(ctx) {
     const p = S.params, m = S.metrics;
     const name = prompt(`${t('Profilname')} (${p.U1}/${p.L1}/${p.S}/${p.L2} · ${S.pair?.label || req.pairId}):`, `${S.pair?.label || req.pairId} ${p.U1}/${p.L1}/${p.S}/${p.L2}${req.holdLock ? ` ${t('Sperre')} ${req.holdDays}` : ''}${req.taxMode === 'kest' ? ' KapESt' : ''}`);
     if (!name) return;
-    const activate = confirm(t(t(t('Profil gleich in GSW aktivieren? (OK = aktivieren, Abbrechen = nur speichern)'))));
+    const activate = confirm(t('Profil gleich in GSW aktivieren? (OK = aktivieren, Abbrechen = nur speichern)'));
     const profile = { name, pairId: req.pairId, custom: req.custom, params: p, start: req.start || '2016-10-21', hold: { on: !!req.holdLock, days: req.holdDays || 365 },
       tax: { mode: req.taxMode || 'none', rate: req.taxRate, allowance: req.taxAllowance, p23: req.taxP23 || 'auto', p23Rate: req.p23Rate }, note: t('aus GSWBT ({source})', { source }),
       snapshot: { start: m.startDate, end: m.endDate, endValue: m.endValue, cagr: m.cagr, maxdd: m.maxdd, switches: m.switches, lapsed: m.lapsed, taxPaid: m.taxPaid, endValueAfterLiq: m.endValueAfterLiq, cagrAfterLiq: m.cagrAfterLiq, currency: S.currency, pair: S.pair?.label, source, at: new Date().toISOString() } };
@@ -833,10 +833,10 @@ async function gswbt(ctx) {
     const cmp = [[t('Robust-Auswahl'), sel]];
     if (r.wf && !r.wf.error) cmp.push([t('Walk-Forward ab {date} (jährl. neu)', { date: deDate(r.wf.metrics.startDate) }), r.wf]);
     if (r.oos) { cmp.push([t('OOS-Neustart {date} · Auswahl fest', { date: deDate(r.oos.start) }), r.oos.fixed]); cmp.push([t('OOS-Neustart {date} · nur Daten bis dahin gewählt', { date: deDate(r.oos.start) }), r.oos.picked]); }
-    out.append(sect(t(t(t('Vergleich: statisch, Walk-Forward, OOS (Neustart mit 10.000, Start in Gold)')))), metricsTable(cmp, cur, true));
+    out.append(sect(t('Vergleich: statisch, Walk-Forward, OOS (Neustart mit 10.000, Start in Gold)')), metricsTable(cmp, cur, true));
     if (r.wf?.error) out.append(note(`Walk-Forward: ${r.wf.error}`));
     if (r.wf?.plan) {
-      out.append(sect(t(t(t('Walk-Forward-Plan (Wahl je Jahrestag mit Daten bis dahin)')))), table(r.wf.plan, [
+      out.append(sect(t('Walk-Forward-Plan (Wahl je Jahrestag mit Daten bis dahin)')), table(r.wf.plan, [
         { key: 'date', label: t('Ab'), fmt: deDate }, { key: 'U1', label: 'U1' }, { key: 'L1', label: 'L1' }, { key: 'S', label: 'S' }, { key: 'L2', label: 'L2' }, { key: 'window', label: 'Median' }, { key: 'costPct', label: t('Kosten %'), fmt: (v) => deMax(v, 3) },
       ]));
       const wfHost = document.createElement('div'); out.append(wfHost);
@@ -845,7 +845,7 @@ async function gswbt(ctx) {
     }
     // Grid-Tabelle
     const G = r.grid;
-    if (r.tax) out.append(note(t(t(t('Grid mit Steuer: Auswahl nach Nachbarschaftsmittel der End-Unzen nach gezahlter Steuer (ohne Liquidationssteuer).')))));
+    if (r.tax) out.append(note(t('Grid mit Steuer: Auswahl nach Nachbarschaftsmittel der End-Unzen nach gezahlter Steuer (ohne Liquidationssteuer).')));
     out.append(sect(t('Grid: {n} Zellen · Roh-Bester {raw} ({oz} oz, robust Rang {rr}) · Robust-Bester {rob} (roh Rang {ra})', { n: G.total.toLocaleString(locale()), raw: `${G.rawBest.U1}/${G.rawBest.L1}/${G.rawBest.S}/${G.rawBest.L2}`, oz: de(G.rawBest.ozEnd, 3), rr: G.rawBest.rankRobust, rob: `${G.robustBest.U1}/${G.robustBest.L1}/${G.robustBest.S}/${G.robustBest.L2}`, ra: G.robustBest.rankRaw })));
     out.append(note(t('Gezeigt: {n} Zeilen (beste nach Robust- und Roh-Rang). Klick auf Spaltenkopf sortiert, Klick auf Zeile rechnet diese Zelle im Detail (oben). Ränge: gleicher Wert = gleicher Rang.', { n: G.rows.length.toLocaleString(locale()) })));
     const cols = [
