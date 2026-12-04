@@ -1,7 +1,9 @@
 // Language support, shared by the browser and the server (pure, no DOM, no Node APIs).
-// The English text in the code is the key; de.js maps it to German. A text without a German entry stays English.
+// The text in the code is the key, in the language it was written in: English texts get their German in de.js,
+// German texts (RSL, GSW, alerts) their English in en.js. A text without an entry for the language stays as written.
 // Placeholders: t("Last {n} trades", { n: 5 }). See EXTENSIONS.md › Sprache.
 import DE from "./de.js";
+import EN from "./en.js";
 
 export const LANGS = Object.freeze({ de: "Deutsch", en: "English" });
 export const DEFAULT_LANG = "de";
@@ -18,7 +20,7 @@ export function fmtDay(lang, d) {
   return lang === "en" ? iso : `${m[3]}.${m[2]}.${m[1]}`;
 }
 
-const DICTS = { de: DE };
+const DICTS = { de: DE, en: EN };
 
 export function translate(lang, text, params) {
   const d = DICTS[lang];

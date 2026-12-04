@@ -48,13 +48,16 @@ test('i18n server: language per request, else the saved setting', async () => {
   await withLang('de', async () => { await null; assert.equal(tServer('Language'), 'Sprache'); });
 });
 
-test('i18n completeness: every t("…") in the code has a German entry with the same placeholders', () => {
-  const de = dictionary('de');
+test('i18n completeness: every t("…") in the code has its other language with the same placeholders', () => {
+  // English text in the code → German in de/*.js; German text in the code → English in en/*.js
+  const de = dictionary('de'), en = dictionary('en');
   const used = keysInCode();
-  const missing = [...used].filter(([k]) => !Object.hasOwn(de, k)).map(([k, f]) => `${f}: ${k}`);
-  assert.deepEqual(missing, [], `missing in public/i18n/de/*.js:\n${missing.join('\n')}`);
-  const bad = Object.entries(de).filter(([k, v]) => holes(k) !== holes(v)).map(([k]) => k);
+  const missing = [...used].filter(([k]) => !Object.hasOwn(de, k) && !Object.hasOwn(en, k)).map(([k, f]) => `${f}: ${k}`);
+  assert.deepEqual(missing, [], `missing in public/i18n/de/*.js or en/*.js:\n${missing.join('\n')}`);
+  const bad = [...Object.entries(de), ...Object.entries(en)].filter(([k, v]) => holes(k) !== holes(v)).map(([k]) => k);
   assert.deepEqual(bad, [], 'placeholders differ');
+  const both = Object.keys(en).filter((k) => Object.hasOwn(de, k));
+  assert.deepEqual(both, [], 'a text is either English (de.js) or German (en.js), not both');
 });
 
 test('i18n: every function name, help line, source, group and shortcut has a German entry', async () => {
