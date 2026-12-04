@@ -331,7 +331,7 @@ async function gsw(ctx) {
 /** Hinweisbox Datenqualität (oben in GSW und GSWBT). */
 export function dataQualityBox(list) {
   const warn = list.some((n) => n.level === 'warn');
-  const box = html(`<div class="gsw-dq" style="margin:6px 0;padding:6px 8px;border-left:4px solid ${warn ? '#ffa028' : '#63a9ff'};background:var(--tile-group)"><strong>Datenqualität:</strong></div>`);
+  const box = html(`<div class="gsw-dq" style="margin:6px 0;padding:6px 8px;border-left:4px solid ${warn ? '#ffa028' : '#63a9ff'};background:var(--tile-group)"><strong>${t('Datenqualität:')}</strong></div>`);
   for (const n of list) box.append(html(`<div class="hint gsw-dq-${esc(n.level)}" style="margin:2px 0;${n.level === 'warn' ? 'color:var(--amber)' : ''}">${n.level === 'warn' ? '⚠' : 'ℹ'} ${esc(n.text)}</div>`));
   return box;
 }
@@ -367,7 +367,7 @@ function loadDraft() { try { const v = JSON.parse(localStorage.getItem(DRAFT_KEY
 function saveDraft(profileId, draft) { try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ profileId, draft })); } catch {} }
 function clearDraft() { try { localStorage.removeItem(DRAFT_KEY); } catch {} }
 const TAX_MODES = [['none', 'ohne Steuer (Rohertrag)'], ['kest', 'Abgeltungsteuer + Soli']];
-const fmtSnap = (sn) => (sn ? `${deDate(sn.start)}–${deDate(sn.end)}: ${money(sn.endValue, sn.currency)} · CAGR ${pc(sn.cagr)} · MaxDD ${pc(sn.maxdd)} · ${sn.switches ?? '—'} Swaps${Number.isFinite(sn.taxPaid) && sn.taxPaid > 0 ? ` · Steuer ${money(sn.taxPaid, sn.currency)}` : ''}` : '');
+const fmtSnap = (sn) => (sn ? `${deDate(sn.start)}–${deDate(sn.end)}: ${money(sn.endValue, sn.currency)} · CAGR ${pc(sn.cagr)} · MaxDD ${pc(sn.maxdd)} · ${sn.switches ?? '—'} Swaps${Number.isFinite(sn.taxPaid) && sn.taxPaid > 0 ? ` · ${t('Steuer')} ${money(sn.taxPaid, sn.currency)}` : ''}` : '');
 const profLabel = (p) => `${p.name}${p.pairId && p.pairId !== 'GLDSLV' ? ` · ${p.pairId}` : ''}`;
 
 /** Profilfelder (Paar, Parameter, Start, Sperre, Steuer, Notiz) als Formular; read() liefert ein Profil-Objekt (ohne id/name). */
@@ -375,16 +375,16 @@ function profileFields(pairs, p) {
   const wrap = html('<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:4px 0"></div>');
   const pp = pairPicker(pairs, p); wrap.append(pp);
   for (const [k, lab, tip] of PARAM_FIELDS) wrap.append(html(`<label title="${esc(t(tip))}">${esc(t(lab))} <input name="${k}" value="${esc(String(p.params?.[k] ?? ''))}" inputmode="decimal" style="width:52px"></label>`));
-  wrap.append(html(`<label title="Erster Tag der Signal-/Backtest-Reihe (Spec: 2016-10-21); k startet dort">Start <input name="start" type="date" value="${esc(p.start || '2016-10-21')}"></label>`));
-  wrap.append(html(`<label title="Haltefrist des Profils: in GSW Anzeige/Warnung je Lot ('steuerfrei ab' = Kauf + 1 Jahr + 1 Tag bei 365), in GSWBT die Swap-Sperre. Keine Steuerberatung; die Frist gilt nicht automatisch."><input type="checkbox" name="holdOn"${p.hold?.on ? ' checked' : ''}> Haltefrist / Sperre</label>`));
-  wrap.append(html(`<label title="Tage (Default 365)">Tage <input name="holdDays" value="${esc(String(p.hold?.days ?? 365))}" inputmode="numeric" style="width:52px"></label>`));
+  wrap.append(html(`<label title="${esc(t('Erster Tag der Signal-/Backtest-Reihe (Spec: 2016-10-21); k startet dort'))}">Start <input name="start" type="date" value="${esc(p.start || '2016-10-21')}"></label>`));
+  wrap.append(html(`<label title="${esc(t("Haltefrist des Profils: in GSW Anzeige/Warnung je Lot ('steuerfrei ab' = Kauf + 1 Jahr + 1 Tag bei 365), in GSWBT die Swap-Sperre. Keine Steuerberatung; die Frist gilt nicht automatisch."))}"><input type="checkbox" name="holdOn"${p.hold?.on ? ' checked' : ''}> ${t('Haltefrist / Sperre')}</label>`));
+  wrap.append(html(`<label title="${esc(t('Tage (Default 365)'))}">${t('Tage')} <input name="holdDays" value="${esc(String(p.hold?.days ?? 365))}" inputmode="numeric" style="width:52px"></label>`));
   const tx = p.tax || {};
-  wrap.append(html(`<label title="Steuer im Backtest (GSWBT). Keine Steuerberatung.">Steuer <select name="taxMode">${TAX_MODES.map(([v, l]) => `<option value="${v}"${(tx.mode || 'none') === v ? ' selected' : ''}>${esc(t(l))}</option>`).join('')}</select></label>`));
-  wrap.append(html(`<label title="Satz in % (Default 26,375 = 25 % + 5,5 % Soli)">Satz % <input name="taxRate" value="${esc(String(tx.rate ?? 26.375))}" style="width:60px"></label>`));
-  wrap.append(html(`<label title="Pauschbetrag je Kalenderjahr (Default 0)">Pauschbetrag <input name="taxAllowance" value="${esc(String(tx.allowance ?? 0))}" style="width:60px"></label>`));
-  wrap.append(html(`<label title="§23 nur bei Paaren mit Lieferanspruch (8PSG/8PSB). auto = an, wenn die Haltefrist-Option des Paars in den GSW-Einstellungen nicht ausdrücklich aus ist.">§23 <select name="taxP23">${['auto', 'on', 'off'].map((v) => `<option value="${v}"${(tx.p23 || 'auto') === v ? ' selected' : ''}>${v === 'on' ? 'an' : v === 'off' ? 'aus' : 'auto'}</option>`).join('')}</select></label>`));
-  wrap.append(html(`<label title="Persönlicher Satz für §23 innerhalb der Frist; leer = wie Satz">§23-Satz % <input name="p23Rate" value="${esc(tx.p23Rate == null ? '' : String(tx.p23Rate))}" placeholder="wie oben" style="width:60px"></label>`));
-  wrap.append(html(`<label title="Freie Notiz zum Profil">Notiz <input name="note" value="${esc(p.note || '')}" style="width:220px"></label>`));
+  wrap.append(html(`<label title="${esc(t('Steuer im Backtest (GSWBT). Keine Steuerberatung.'))}">${t('Steuer')} <select name="taxMode">${TAX_MODES.map(([v, l]) => `<option value="${v}"${(tx.mode || 'none') === v ? ' selected' : ''}>${esc(t(l))}</option>`).join('')}</select></label>`));
+  wrap.append(html(`<label title="${esc(t('Satz in % (Default 26,375 = 25 % + 5,5 % Soli)'))}">${t('Satz %')} <input name="taxRate" value="${esc(String(tx.rate ?? 26.375))}" style="width:60px"></label>`));
+  wrap.append(html(`<label title="${esc(t('Pauschbetrag je Kalenderjahr (Default 0)'))}">${t('Pauschbetrag')} <input name="taxAllowance" value="${esc(String(tx.allowance ?? 0))}" style="width:60px"></label>`));
+  wrap.append(html(`<label title="${esc(t('§23 nur bei Paaren mit Lieferanspruch (8PSG/8PSB). auto = an, wenn die Haltefrist-Option des Paars in den GSW-Einstellungen nicht ausdrücklich aus ist.'))}">§23 <select name="taxP23">${['auto', 'on', 'off'].map((v) => `<option value="${v}"${(tx.p23 || 'auto') === v ? ' selected' : ''}>${v === 'on' ? t('an') : v === 'off' ? t('aus') : 'auto'}</option>`).join('')}</select></label>`));
+  wrap.append(html(`<label title="${esc(t('Persönlicher Satz für §23 innerhalb der Frist; leer = wie Satz'))}">${t('§23-Satz %')} <input name="p23Rate" value="${esc(tx.p23Rate == null ? '' : String(tx.p23Rate))}" placeholder="${esc(t('wie oben'))}" style="width:60px"></label>`));
+  wrap.append(html(`<label title="${esc(t('Freie Notiz zum Profil'))}">${t('Notiz')} <input name="note" value="${esc(p.note || '')}" style="width:220px"></label>`));
   const v = (n) => wrap.querySelector(`[name=${n}]`).value;
   wrap.read = () => {
     const params = Object.fromEntries(PARAM_FIELDS.map(([k]) => [k, String(v(k)).replace(',', '.')]));
@@ -403,7 +403,7 @@ async function profileFallback(ctx, hasDraft) {
     const P = await api.get('/api/gsw/profiles');
     const sel = html(`<select>${P.profiles.map((p) => `<option value="${esc(p.id)}"${p.id === P.activeId ? ' selected' : ''}>${esc(profLabel(p))}</option>`).join('')}</select>`);
     sel.onchange = async () => { try { await api.post('/api/gsw/profiles/activate', { id: sel.value }); clearDraft(); ctx.go('GSW'); } catch (e) { alert(e.message); } };
-    const l = html('<label style="margin-left:10px">Profil </label>'); l.append(sel); box.append(l);
+    const l = html(`<label style="margin-left:10px">${t('Profil')} </label>`); l.append(sel); box.append(l);
   } catch {}
   return box;
 }
@@ -412,37 +412,37 @@ function profileBox(ctx, d) {
   const PR = d.profile, A = PR.active, E = PR.effective;
   const box = html('<div class="gsw-profile" style="margin:6px 0"></div>');
   const bar = html('<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"></div>');
-  const sel = html(`<select name="profileId" title="Aktives Profil: bestimmt Paar, Signal-Schwellen, Swap-Levels im Chart und Haltefrist-Warnung">${PR.list.map((p) => `<option value="${esc(p.id)}"${p.id === PR.activeId ? ' selected' : ''}>${esc(profLabel(p))}</option>`).join('')}</select>`);
+  const sel = html(`<select name="profileId" title="${esc(t('Aktives Profil: bestimmt Paar, Signal-Schwellen, Swap-Levels im Chart und Haltefrist-Warnung'))}">${PR.list.map((p) => `<option value="${esc(p.id)}"${p.id === PR.activeId ? ' selected' : ''}>${esc(profLabel(p))}</option>`).join('')}</select>`);
   sel.onchange = async () => {
     if (PR.draft && !confirm(t('Ungespeicherte Änderungen verwerfen und Profil wechseln?'))) { sel.value = PR.activeId; return; }
-    try { await api.post('/api/gsw/profiles/activate', { id: sel.value }); clearDraft(); ctx.go('GSW'); } catch (e) { alert(`Nicht gewechselt: ${e.message}`); sel.value = PR.activeId; }
+    try { await api.post('/api/gsw/profiles/activate', { id: sel.value }); clearDraft(); ctx.go('GSW'); } catch (e) { alert(t('Nicht gewechselt: {msg}', { msg: e.message })); sel.value = PR.activeId; }
   };
-  const lab = html('<label><strong>Profil</strong> </label>'); lab.append(sel); bar.append(lab);
-  if (PR.implicit) bar.append(html('<span class="hint" style="margin:0" title="data/gsw-profiles.json gibt es noch nicht; sie wird erst beim Speichern angelegt">implizit (noch nicht gespeichert)</span>'));
-  if (PR.draft) bar.append(html(`<span class="warn" style="font-weight:600" title="${esc('Geändert: ' + PR.changed.join(', '))}">● geändert</span>`));
+  const lab = html(`<label><strong>${t('Profil')}</strong> </label>`); lab.append(sel); bar.append(lab);
+  if (PR.implicit) bar.append(html(`<span class="hint" style="margin:0" title="${esc(t('data/gsw-profiles.json gibt es noch nicht; sie wird erst beim Speichern angelegt'))}">${t('implizit (noch nicht gespeichert)')}</span>`));
+  if (PR.draft) bar.append(html(`<span class="warn" style="font-weight:600" title="${esc(t('Geändert: {list}', { list: PR.changed.join(', ') }))}">● ${t('geändert')}</span>`));
   const fields = profileFields(d.pairs || [], E);
   const overwrite = async (vals) => {
-    if (!confirm(`Profil „${A.name}“ mit diesen Werten überschreiben?`)) return;
-    try { await api.put('/api/gsw/profiles', { id: A.id, profile: { ...vals, name: A.name } }); clearDraft(); ctx.go('GSW'); } catch (e) { alert(`Nicht gespeichert: ${e.message}`); }
+    if (!confirm(t('Profil „{name}“ mit diesen Werten überschreiben?', { name: A.name }))) return;
+    try { await api.put('/api/gsw/profiles', { id: A.id, profile: { ...vals, name: A.name } }); clearDraft(); ctx.go('GSW'); } catch (e) { alert(t('Nicht gespeichert: {msg}', { msg: e.message })); }
   };
   const saveNew = async (vals) => {
-    const name = prompt(t('Name des neuen Profils:'), `${A.name} (Kopie)`); if (!name) return;
-    try { await api.post('/api/gsw/profiles', { profile: { ...vals, name, snapshot: null }, activate: true }); clearDraft(); ctx.go('GSW'); } catch (e) { alert(`Nicht gespeichert: ${e.message}`); }
+    const name = prompt(t('Name des neuen Profils:'), `${A.name} (${t('Kopie')})`); if (!name) return;
+    try { await api.post('/api/gsw/profiles', { profile: { ...vals, name, snapshot: null }, activate: true }); clearDraft(); ctx.go('GSW'); } catch (e) { alert(t('Nicht gespeichert: {msg}', { msg: e.message })); }
   };
   const discard = () => { clearDraft(); ctx.go('GSW'); };
   if (PR.draft) {
     bar.append(btn(t('Überschreiben'), t('Änderungen ins aktive Profil schreiben (data/gsw-profiles.json)'), () => overwrite(E)), btn(t('Als neues Profil'), t('Änderungen als neues Profil speichern und aktivieren; das bisherige Profil bleibt unverändert'), () => saveNew(E)), btn(t('Verwerfen'), t('Änderungen verwerfen, gespeichertes Profil laden'), discard));
   }
   box.append(bar);
-  if (A.snapshot) box.append(note(`Backtest-Snapshot: ${fmtSnap(A.snapshot)}`));
-  if (A.note) box.append(note(`Notiz: ${A.note}`));
-  const det = html('<details class="gsw-settings" style="margin:6px 0"><summary>⚙ Profilwerte bearbeiten (Handelspaar, Parameter, Haltefrist, Steuer) · Signal fix: GLD/SLV × k aus GC=F/SI=F</summary></details>');
+  if (A.snapshot) box.append(note(`${t('Backtest-Snapshot')}: ${fmtSnap(A.snapshot)}`));
+  if (A.note) box.append(note(`${t('Notiz')}: ${A.note}`));
+  const det = html(`<details class="gsw-settings" style="margin:6px 0"><summary>⚙ ${t('Profilwerte bearbeiten (Handelspaar, Parameter, Haltefrist, Steuer) · Signal fix: GLD/SLV × k aus GC=F/SI=F')}</summary></details>`);
   try { det.open = localStorage.getItem('amber.gsw.settingsOpen') === '1' || PR.draft; } catch {}
   det.addEventListener('toggle', () => { try { localStorage.setItem('amber.gsw.settingsOpen', det.open ? '1' : '0'); } catch {} });
   const form = html('<form style="margin:4px 0"></form>');
-  form.append(html(`<span class="hint" style="margin:0" title="Nicht änderbar (Spezifikation v3)">Signal: sig = (GLD/SLV) × Median<sub>w</sub>[(GC=F/SI=F)/(GLD/SLV)] · Yahoo Close</span>`), fields);
+  form.append(html(`<span class="hint" style="margin:0" title="${esc(t('Nicht änderbar (Spezifikation v3)'))}">Signal: sig = (GLD/SLV) × Median<sub>w</sub>[(GC=F/SI=F)/(GLD/SLV)] · Yahoo Close</span>`), fields);
   const fbar = html('<div style="display:flex;gap:8px;flex-wrap:wrap;margin:4px 0"></div>');
-  const apply = html('<button type="submit">Anwenden (Vorschau)</button>'); apply.title = t('Werte sofort in GSW anzeigen, ohne zu speichern; danach Überschreiben, Als neues Profil oder Verwerfen');
+  const apply = html(`<button type="submit">${t('Anwenden (Vorschau)')}</button>`); apply.title = t('Werte sofort in GSW anzeigen, ohne zu speichern; danach Überschreiben, Als neues Profil oder Verwerfen');
   fbar.append(apply, btn(t('Überschreiben'), t('Formularwerte direkt ins aktive Profil speichern'), () => overwrite(fields.read())), btn(t('Als neues Profil'), t('Formularwerte als neues Profil speichern und aktivieren'), () => saveNew(fields.read())),
     btn(t('Spec-Werte'), t('GLD/SLV, 90/82/100/66, Median 60, 0,1 %, Start 2016-10-21, ohne Haltefrist, ohne Steuer ins Formular (nichts gespeichert)'), () => {
       fields.pp.set({ pairId: 'GLDSLV', custom: {} });
@@ -453,12 +453,12 @@ function profileBox(ctx, d) {
   form.onsubmit = (e) => { e.preventDefault(); saveDraft(A.id, fields.read()); ctx.go('GSW'); };
   det.append(form);
   // Verwaltung: Aktivieren / Umbenennen / Löschen (aktives nicht löschbar)
-  const man = html('<details style="margin:4px 0"><summary>Profile verwalten</summary></details>');
+  const man = html(`<details style="margin:4px 0"><summary>${t('Profile verwalten')}</summary></details>`);
   man.append(table(PR.list.map((p) => ({ ...p, active: p.id === PR.activeId })), [
-    { key: 'name', label: t('Profil'), left: true, fmt: (v, r) => `${v}${r.active ? ' (aktiv)' : ''}` },
+    { key: 'name', label: t('Profil'), left: true, fmt: (v, r) => `${v}${r.active ? ` (${t('aktiv')})` : ''}` },
     { key: 'pairId', label: t('Paar'), left: true },
     { key: 'snapshot', label: 'Snapshot', left: true, fmt: (v) => fmtSnap(v) || '—' },
-    { key: '_a', label: '', html: true, left: true, fmt: (_, r) => `<span class="ibtns">${r.active ? '' : iconBtn('data-gsw-pact', r.id, '▶', 'Aktivieren')}${iconBtn('data-gsw-pren', r.id, '✎', 'Umbenennen / Notiz')}${r.active ? '' : iconBtn('data-gsw-pdel', r.id, '✕', 'Löschen (mit Rückfrage)', 'del')}</span>` },
+    { key: '_a', label: '', html: true, left: true, fmt: (_, r) => `<span class="ibtns">${r.active ? '' : iconBtn('data-gsw-pact', r.id, '▶', t('Aktivieren'))}${iconBtn('data-gsw-pren', r.id, '✎', t('Umbenennen / Notiz'))}${r.active ? '' : iconBtn('data-gsw-pdel', r.id, '✕', t('Löschen (mit Rückfrage)'), 'del')}</span>` },
   ]));
   man.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return;
@@ -467,12 +467,12 @@ function profileBox(ctx, d) {
     try {
       if (b.dataset.gswPact) { if (PR.draft && !confirm(t('Ungespeicherte Änderungen verwerfen?'))) return; await api.post('/api/gsw/profiles/activate', { id }); clearDraft(); ctx.go('GSW'); }
       else if (b.dataset.gswPren) { const name = prompt(t('Profilname:'), p.name); if (!name || name === p.name) return; await api.put('/api/gsw/profiles', { id, profile: { name } }); ctx.go('GSW'); }
-      else if (b.dataset.gswPdel) { if (id === PR.activeId) return alert(t('Das aktive Profil kann nicht gelöscht werden.')); if (!confirm(`Profil „${p.name}“ wirklich löschen?`)) return; await api.post('/api/gsw/profiles/delete', { id }); ctx.go('GSW'); }
+      else if (b.dataset.gswPdel) { if (id === PR.activeId) return alert(t('Das aktive Profil kann nicht gelöscht werden.')); if (!confirm(t('Profil „{name}“ wirklich löschen?', { name: p.name }))) return; await api.post('/api/gsw/profiles/delete', { id }); ctx.go('GSW'); }
     } catch (err) { alert(err.message); }
   });
   det.append(man);
   box.append(det);
-  if (d.pair) box.append(note(`Paar: ${d.pair.label} (${d.pair.venue}, ${d.pair.currency})${kindShort(d.pair) ? ` · ${kindShort(d.pair)}` : ''}${d.pair.isin ? ` · ISIN ${d.pair.isin.join(' / ')}` : ''} · ${d.pair.note || ''}`));
+  if (d.pair) box.append(note(`${t('Paar')}: ${d.pair.label} (${d.pair.venue}, ${d.pair.currency})${kindShort(d.pair) ? ` · ${kindShort(d.pair)}` : ''}${d.pair.isin ? ` · ISIN ${d.pair.isin.join(' / ')}` : ''} · ${d.pair.note || ''}`));
   return box;
 }
 
@@ -481,10 +481,10 @@ function holdingsBox(ctx, d) {
   const pair = d.pair, cur = pair.currency, B = d.book;
   const post = async (body, msg) => {
     try { const r = await api.post('/api/gsw/book', body); ctx.go('GSW'); if (r?.message) setTimeout(() => console.info(r.message), 0); }
-    catch (e) { alert(`${msg || 'Aktion'} fehlgeschlagen: ${e.message}`); }
+    catch (e) { alert(t('{what} fehlgeschlagen: {msg}', { what: msg || t('Aktion'), msg: e.message })); }
   };
   const lastOf = (sym) => d.book.lastClose?.[sym]?.close ?? d.closes?.[sym];
-  box.append(sect(`Holdings (GSW-Buch, profilunabhängig) · Profil: ${d.profile?.effective?.name || '—'}${d.profile?.draft ? ' (geändert)' : ''} · ${B.open.length} offen · Gold ${money(B.valueBy.gold, cur)} · Silber ${money(B.valueBy.silver, cur)}`));
+  box.append(sect(`${t('Holdings (GSW-Buch, profilunabhängig)')} · ${t('Profil')}: ${d.profile?.effective?.name || '—'}${d.profile?.draft ? ` (${t('geändert')})` : ''} · ${t('{n} offen', { n: B.open.length })} · ${metalName('gold')} ${money(B.valueBy.gold, cur)} · ${metalName('silver')} ${money(B.valueBy.silver, cur)}`));
   if (B.open.length) {
     const tb = table(B.open, [
       { key: 'metal', label: t('Metall'), left: true, fmt: metalName },
@@ -498,7 +498,7 @@ function holdingsBox(ctx, d) {
         if (!until) return '—';
         const rest = r.restDays ?? restHoldDays(r.buyDate, todayIso(), d.holdMin.days);
         const on = r.inHold ?? (rest > 0);
-        return `<span class="${on ? 'down' : ''}" title="${esc(`steuerfrei ab ${deDate(until)}${on ? ` · noch ${rest} Tage` : ' · Frist abgelaufen'}`)}">${deDate(until)}<br>${on ? `${rest} Tage` : 'abgelaufen'}</span>`;
+        return `<span class="${on ? 'down' : ''}" title="${esc(`${t('steuerfrei ab {date}', { date: deDate(until) })} · ${on ? t('noch {n} Tage', { n: rest }) : t('Frist abgelaufen')}`)}">${deDate(until)}<br>${on ? t('{n} Tage', { n: rest }) : t('abgelaufen')}</span>`;
       } }] : []),
       { key: 'last', label: t('Letzter\nSchluss'), fmt: (v) => de(v, 4), title: t('Letzter Tagesschluss (Yahoo)') },
       { key: 'value', label: t('Wert'), fmt: (v) => money(v) },
@@ -507,7 +507,7 @@ function holdingsBox(ctx, d) {
       { key: 'buyFees', label: t('Geb.'), fmt: (v) => (v ? de(v, 2) : '—'), title: t('Kaufgebühr (absolut, Lot-Währung)') },
       { key: 'currency', label: t('Währ.'), left: true },
       { key: 'note', label: t('Notiz'), left: true, short: 24 },
-      { key: '_a', label: '', html: true, left: true, fmt: (_, r) => `<span class="ibtns">${iconBtn('data-gsw-go', gpCmd(r.symbol, B.open), 'GP', `Chart mit Kauflinie: ${gpCmd(r.symbol, B.open)}`, 'txt')}${iconBtn('data-gsw-sell', r.id, '⏏', 'Verkaufen (auch Teilverkauf)')}${iconBtn('data-gsw-edit', r.id, '✎', 'Bearbeiten')}${iconBtn('data-gsw-del', r.id, '✕', 'Löschen', 'del')}</span>` },
+      { key: '_a', label: '', html: true, left: true, fmt: (_, r) => `<span class="ibtns">${iconBtn('data-gsw-go', gpCmd(r.symbol, B.open), 'GP', t('Chart mit Kauflinie: {cmd}', { cmd: gpCmd(r.symbol, B.open) }), 'txt')}${iconBtn('data-gsw-sell', r.id, '⏏', t('Verkaufen (auch Teilverkauf)'))}${iconBtn('data-gsw-edit', r.id, '✎', t('Bearbeiten'))}${iconBtn('data-gsw-del', r.id, '✕', t('Löschen'), 'del')}</span>` },
     ]);
     box.append(tb);
   } else box.append(note(t('Keine offenen Lots. Lege unten einen Kauf an (z. B. den aktuellen Bestand).')));
@@ -530,20 +530,20 @@ function holdingsBox(ctx, d) {
     const toSym = to === 'gold' ? pair.gold : pair.silver;
     const f = html(`<form class="gsw-swap" style="border:1px solid #444;padding:8px;margin:6px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
       <strong>Swap ${metalName(from)} → ${metalName(to)}</strong>
-      <label>Datum <input name="date" type="date" value="${todayIso()}"></label>
-      ${syms.map((s) => `<label title="Verkaufskurs je Stück (vorbelegt: letzter Schluss)">Verkauf ${esc(s)} <input name="sp_${esc(s)}" value="${esc(String(lastOf(s) ?? ''))}" inputmode="decimal" style="width:80px"></label>`).join('')}
-      <label>Kauf <input name="toSymbol" value="${esc(toSym)}" style="width:80px"></label>
-      <label>Kurs <input name="toPrice" value="${esc(String(lastOf(toSym) ?? ''))}" inputmode="decimal" style="width:80px"></label>
-      <label>Kosten %/Seite <input name="costPct" value="${esc(String(d.params.costPct))}" inputmode="decimal" style="width:50px"></label>
+      <label>${t('Datum')} <input name="date" type="date" value="${todayIso()}"></label>
+      ${syms.map((s) => `<label title="${esc(t('Verkaufskurs je Stück (vorbelegt: letzter Schluss)'))}">${t('Verkauf')} ${esc(s)} <input name="sp_${esc(s)}" value="${esc(String(lastOf(s) ?? ''))}" inputmode="decimal" style="width:80px"></label>`).join('')}
+      <label>${t('Kauf')} <input name="toSymbol" value="${esc(toSym)}" style="width:80px"></label>
+      <label>${t('Kurs')} <input name="toPrice" value="${esc(String(lastOf(toSym) ?? ''))}" inputmode="decimal" style="width:80px"></label>
+      <label>${t('Kosten %/Seite')} <input name="costPct" value="${esc(String(d.params.costPct))}" inputmode="decimal" style="width:50px"></label>
       <span class="gsw-preview hint" style="margin:0"></span>
       <p class="gsw-hold-warn hint" style="margin:0;width:100%;color:var(--amber)"></p>
-      <button type="submit">Swap ausführen</button></form>`);
+      <button type="submit">${t('Swap ausführen')}</button></form>`);
     const num = (v) => Number(String(v).replace(/\s/g, '').replace(',', '.'));
     const preview = () => {
       const fd = Object.fromEntries(new FormData(f)); const k = num(fd.costPct) / 100;
       let gross = 0; for (const l of lots) gross += l.qty * num(fd[`sp_${l.symbol}`]);
       const qty = (gross * (1 - k) * (1 - k)) / num(fd.toPrice);
-      f.querySelector('.gsw-preview').textContent = Number.isFinite(qty) && qty > 0 ? `Erlös ${money(gross)} ${cur} → ≈ ${deMax(qty, 6)} ${fd.toSymbol} (Kosten ≈ ${money(gross - gross * (1 - k) * (1 - k))})` : t('Kurse prüfen');
+      f.querySelector('.gsw-preview').textContent = Number.isFinite(qty) && qty > 0 ? t('Erlös {gross} {cur} → ≈ {qty} {sym} (Kosten ≈ {cost})', { gross: money(gross), cur, qty: deMax(qty, 6), sym: fd.toSymbol, cost: money(gross - gross * (1 - k) * (1 - k)) }) : t('Kurse prüfen');
       const w = f.querySelector('.gsw-hold-warn');
       w.textContent = '';
       if (d.holdMin?.enabled) {
@@ -553,7 +553,7 @@ function holdingsBox(ctx, d) {
           let gain = 0;
           for (const l of hit) { const px = num(fd[`sp_${l.symbol}`]); if (Number.isFinite(px)) gain += l.qty * (px - l.buyPrice); }
           const untils = hit.map((l) => holdUnlockDate(l.buyDate, d.holdMin.days)).sort();
-          w.textContent = `Warnung: ${hit.length} Lot(s) noch in der Haltefrist (steuerfrei ab ${untils.map(deDate).join(', ')}). Betroffener Gewinn ≈ ${money(gain)} ${cur}. Verkauf wird nicht blockiert. Keine Steuerberatung.`;
+          w.textContent = t('Warnung: {n} Lot(s) noch in der Haltefrist (steuerfrei ab {dates}). Betroffener Gewinn ≈ {gain} {cur}. Verkauf wird nicht blockiert. Keine Steuerberatung.', { n: hit.length, dates: untils.map(deDate).join(', '), gain: money(gain), cur });
         }
       }
     };
@@ -562,7 +562,7 @@ function holdingsBox(ctx, d) {
     f.onsubmit = (e) => {
       e.preventDefault();
       const fd = Object.fromEntries(new FormData(f));
-      if (!confirm(`Swap ${metalName(from)} → ${metalName(to)} am ${fd.date}: ${lots.length} Lot(s) verkaufen und ${fd.toSymbol} kaufen?`)) return;
+      if (!confirm(t('Swap {from} → {to} am {date}: {n} Lot(s) verkaufen und {sym} kaufen?', { from: metalName(from), to: metalName(to), date: fd.date, n: lots.length, sym: fd.toSymbol }))) return;
       post({ action: 'SWAP', from, date: fd.date, prices: Object.fromEntries(syms.map((s) => [s, fd[`sp_${s}`]])), toSymbol: fd.toSymbol, toPrice: fd.toPrice, costPct: fd.costPct, currency: lots[0].currency }, 'Swap');
     };
     dlgHost.replaceChildren(f);
@@ -574,27 +574,27 @@ function holdingsBox(ctx, d) {
     if (!id) return;
     e.stopPropagation();
     const lot = [...B.open, ...B.closed].find((l) => l.id === id); if (!lot) return;
-    if (del) { if (confirm(`Lot ${lot.symbol} (${deMax(lot.qty)} Stück, Kauf ${deDate(lot.buyDate)}) löschen?`)) post({ action: 'DELETE', id }, t('Löschen')); return; }
-    if (ro) { if (confirm(`Lot ${lot.symbol} wieder öffnen?`)) post({ action: 'REOPEN', id }, t('Wieder öffnen')); return; }
+    if (del) { if (confirm(t('Lot {sym} ({qty} Stück, Kauf {date}) löschen?', { sym: lot.symbol, qty: deMax(lot.qty), date: deDate(lot.buyDate) }))) post({ action: 'DELETE', id }, t('Löschen')); return; }
+    if (ro) { if (confirm(t('Lot {sym} wieder öffnen?', { sym: lot.symbol }))) post({ action: 'REOPEN', id }, t('Wieder öffnen')); return; }
     const host = e.target.closest('[data-gsw-hist]') ? histDlg : dlgHost;
     if (sell) { lotForm(lot, 'SELL', host); return; }
     if (ed) lotForm(lot, 'EDIT', host);
   });
   function lotForm(lot, mode, host = dlgHost) {
     const f = html(mode === 'SELL'
-      ? `<form style="border:1px solid #444;padding:8px;margin:6px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><strong>Verkauf ${esc(lot.symbol)}</strong>
-        <label>Datum <input name="sellDate" type="date" value="${todayIso()}"></label><label>Kurs <input name="sellPrice" value="${esc(String(lastOf(lot.symbol) ?? ''))}" inputmode="decimal" style="width:80px"></label>
-        <label title="Leer = ganzes Lot; weniger = Teilverkauf">Stück <input name="qty" value="${esc(String(lot.qty))}" inputmode="decimal" style="width:80px"></label>
-        <label title="Verkaufsgebühr absolut in ${esc(lot.currency)} (leer = 0)">Gebühr <input name="sellFees" inputmode="decimal" style="width:60px"></label>
+      ? `<form style="border:1px solid #444;padding:8px;margin:6px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><strong>${t('Verkauf')} ${esc(lot.symbol)}</strong>
+        <label>${t('Datum')} <input name="sellDate" type="date" value="${todayIso()}"></label><label>${t('Kurs')} <input name="sellPrice" value="${esc(String(lastOf(lot.symbol) ?? ''))}" inputmode="decimal" style="width:80px"></label>
+        <label title="${esc(t('Leer = ganzes Lot; weniger = Teilverkauf'))}">${t('Stück')} <input name="qty" value="${esc(String(lot.qty))}" inputmode="decimal" style="width:80px"></label>
+        <label title="${esc(t('Verkaufsgebühr absolut in {cur} (leer = 0)', { cur: lot.currency }))}">${t('Gebühr')} <input name="sellFees" inputmode="decimal" style="width:60px"></label>
         <p class="gsw-hold-warn hint" style="margin:0;width:100%;color:var(--amber)"></p>
-        <button type="submit">Verkaufen</button></form>`
-      : `<form style="border:1px solid #444;padding:8px;margin:6px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><strong>Bearbeiten ${esc(lot.symbol)}</strong>
-        <select name="metal"><option value="gold"${lot.metal === 'gold' ? ' selected' : ''}>Gold</option><option value="silver"${lot.metal === 'silver' ? ' selected' : ''}>Silber</option></select>
-        <input name="symbol" value="${esc(lot.symbol)}" style="width:80px"><label>Stück <input name="qty" value="${esc(String(lot.qty))}" style="width:80px"></label>
-        <label>Kauf <input name="buyDate" type="date" value="${esc(lot.buyDate)}"></label><label>Kurs <input name="buyPrice" value="${esc(String(lot.buyPrice))}" style="width:80px"></label>
-        <label title="Kaufgebühr absolut in Lot-Währung (leer = 0)">Geb. <input name="buyFees" value="${esc(lot.buyFees ? String(lot.buyFees) : '')}" inputmode="decimal" style="width:60px"></label>
-        ${lot.status === 'closed' ? `<label>Verkauf <input name="sellDate" type="date" value="${esc(lot.sellDate || '')}"></label><label>Kurs <input name="sellPrice" value="${esc(String(lot.sellPrice ?? ''))}" style="width:80px"></label><label title="Verkaufsgebühr absolut (leer = 0)">Geb. <input name="sellFees" value="${esc(lot.sellFees ? String(lot.sellFees) : '')}" inputmode="decimal" style="width:60px"></label>` : ''}
-        <input name="currency" value="${esc(lot.currency)}" style="width:44px"><input name="note" value="${esc(lot.note || '')}" placeholder="Notiz" style="width:140px"><button type="submit">Speichern</button></form>`);
+        <button type="submit">${t('Verkaufen')}</button></form>`
+      : `<form style="border:1px solid #444;padding:8px;margin:6px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><strong>${t('Bearbeiten')} ${esc(lot.symbol)}</strong>
+        <select name="metal"><option value="gold"${lot.metal === 'gold' ? ' selected' : ''}>${metalName('gold')}</option><option value="silver"${lot.metal === 'silver' ? ' selected' : ''}>${metalName('silver')}</option></select>
+        <input name="symbol" value="${esc(lot.symbol)}" style="width:80px"><label>${t('Stück')} <input name="qty" value="${esc(String(lot.qty))}" style="width:80px"></label>
+        <label>${t('Kauf')} <input name="buyDate" type="date" value="${esc(lot.buyDate)}"></label><label>${t('Kurs')} <input name="buyPrice" value="${esc(String(lot.buyPrice))}" style="width:80px"></label>
+        <label title="${esc(t('Kaufgebühr absolut in Lot-Währung (leer = 0)'))}">${t('Geb.')} <input name="buyFees" value="${esc(lot.buyFees ? String(lot.buyFees) : '')}" inputmode="decimal" style="width:60px"></label>
+        ${lot.status === 'closed' ? `<label>${t('Verkauf')} <input name="sellDate" type="date" value="${esc(lot.sellDate || '')}"></label><label>${t('Kurs')} <input name="sellPrice" value="${esc(String(lot.sellPrice ?? ''))}" style="width:80px"></label><label title="${esc(t('Verkaufsgebühr absolut (leer = 0)'))}">${t('Geb.')} <input name="sellFees" value="${esc(lot.sellFees ? String(lot.sellFees) : '')}" inputmode="decimal" style="width:60px"></label>` : ''}
+        <input name="currency" value="${esc(lot.currency)}" style="width:44px"><input name="note" value="${esc(lot.note || '')}" placeholder="${esc(t('Notiz'))}" style="width:140px"><button type="submit">${t('Speichern')}</button></form>`);
     f.append(btn(t('Abbrechen'), '', () => host.replaceChildren()));
     if (mode === 'SELL' && d.holdMin?.enabled) {
       const warnSell = () => {
@@ -605,26 +605,26 @@ function holdingsBox(ctx, d) {
         const px = Number(String(fd.sellPrice || '').replace(',', '.'));
         const qty = Number(String(fd.qty || lot.qty).replace(',', '.'));
         const gain = Number.isFinite(px) && Number.isFinite(qty) ? qty * (px - lot.buyPrice) : null;
-        w.textContent = `Warnung: Lot noch in der Haltefrist (steuerfrei ab ${deDate(holdUnlockDate(lot.buyDate, d.holdMin.days))}). Betroffener Gewinn ≈ ${money(gain)} ${cur}. Verkauf wird nicht blockiert. Keine Steuerberatung.`;
+        w.textContent = t('Warnung: Lot noch in der Haltefrist (steuerfrei ab {date}). Betroffener Gewinn ≈ {gain} {cur}. Verkauf wird nicht blockiert. Keine Steuerberatung.', { date: deDate(holdUnlockDate(lot.buyDate, d.holdMin.days)), gain: money(gain), cur });
       };
       f.addEventListener('input', warnSell); warnSell();
     }
     f.onsubmit = (e) => {
       e.preventDefault(); const fd = Object.fromEntries(new FormData(f));
-      if (mode === 'SELL' && !confirm(`Verkauf ${lot.symbol}: ${fd.qty || lot.qty} Stück zu ${fd.sellPrice}?`)) return;
+      if (mode === 'SELL' && !confirm(t('Verkauf {sym}: {qty} Stück zu {price}?', { sym: lot.symbol, qty: fd.qty || lot.qty, price: fd.sellPrice }))) return;
       post({ action: mode, id: lot.id, ...fd }, mode === 'SELL' ? t('Verkauf') : t('Bearbeiten'));
     };
     host.replaceChildren(f);
   }
   // Kauf-Formular
-  const buy = html(`<form class="gsw-buy" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0"><strong>Kauf</strong>
-    <select name="metal"><option value="gold">Gold</option><option value="silver">Silber</option></select>
-    <input name="symbol" value="${esc(pair.gold)}" style="width:80px" title="Symbol (vorbelegt: Instrument des Handelspaars)">
-    <label>Datum <input name="buyDate" type="date" value="${todayIso()}"></label>
-    <input name="buyPrice" placeholder="Kurs" value="${esc(String(lastOf(pair.gold) ?? ''))}" inputmode="decimal" style="width:80px">
-    <input name="qty" placeholder="Stück" inputmode="decimal" style="width:80px" title="Stückzahl, Bruchstücke erlaubt">
-    <input name="amount" placeholder="oder Betrag" inputmode="decimal" style="width:90px" title="Statt Stück: Betrag in Paarwährung (abzgl. Kosten je Seite)">
-    <input name="currency" value="${esc(cur)}" style="width:44px"><input name="note" placeholder="Notiz" style="width:120px"><button type="submit">Kaufen</button></form>`);
+  const buy = html(`<form class="gsw-buy" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0"><strong>${t('Kauf')}</strong>
+    <select name="metal"><option value="gold">${metalName('gold')}</option><option value="silver">${metalName('silver')}</option></select>
+    <input name="symbol" value="${esc(pair.gold)}" style="width:80px" title="${esc(t('Symbol (vorbelegt: Instrument des Handelspaars)'))}">
+    <label>${t('Datum')} <input name="buyDate" type="date" value="${todayIso()}"></label>
+    <input name="buyPrice" placeholder="${esc(t('Kurs'))}" value="${esc(String(lastOf(pair.gold) ?? ''))}" inputmode="decimal" style="width:80px">
+    <input name="qty" placeholder="${esc(t('Stück'))}" inputmode="decimal" style="width:80px" title="${esc(t('Stückzahl, Bruchstücke erlaubt'))}">
+    <input name="amount" placeholder="${esc(t('oder Betrag'))}" inputmode="decimal" style="width:90px" title="${esc(t('Statt Stück: Betrag in Paarwährung (abzgl. Kosten je Seite)'))}">
+    <input name="currency" value="${esc(cur)}" style="width:44px"><input name="note" placeholder="${esc(t('Notiz'))}" style="width:120px"><button type="submit">${t('Kaufen')}</button></form>`);
   const mSel = buy.querySelector('[name=metal]');
   mSel.onchange = () => { const s = mSel.value === 'gold' ? pair.gold : pair.silver; buy.querySelector('[name=symbol]').value = s; buy.querySelector('[name=buyPrice]').value = String(lastOf(s) ?? ''); };
   buy.onsubmit = (e) => { e.preventDefault(); const fd = Object.fromEntries(new FormData(buy)); post({ action: 'BUY', ...fd, costPct: d.params.costPct }, t('Kauf')); };
@@ -641,47 +641,47 @@ function historySection(ctx, d, histDlg) {
   let chart = null;
   ctx.onCleanup?.(() => chart?.remove());
   const loadEq = async () => {
-    eqBody.replaceChildren(note('Lade Equity des Buchs…'));
+    eqBody.replaceChildren(note(t('Lade Equity des Buchs…')));
     try {
       const r = await api.get('/api/gsw/history');
       if (!ctx.live()) return;
       eqBody.replaceChildren();
       if (r.points?.length) {
         const S = r.stats, c = r.currency;
-        eqBody.append(note(`Seit ${deDate(r.first)}: eingezahlt ${money(S.deposits, c)} · Equity ${money(S.equity, c)} · G/V ${money(S.pnl, c)} (${pcs(S.pnlPct)}) · davon realisiert ${money(S.realized, c)} · Gebühren ${money(S.fees, c)}${S.rule != null ? ` · Regel gleiche Einzahlungen ${money(S.rule, c)}` : ''}${S.bhGold != null ? ` · Buy & Hold ${r.pair.gold} ${money(S.bhGold, c)}` : ''}${S.bhSilver != null ? ` · Buy & Hold ${r.pair.silver} ${money(S.bhSilver, c)}` : ''}`));
+        eqBody.append(note(`${t('Seit {date}: eingezahlt {dep} · Equity {eq} · G/V {pnl} ({pct}) · davon realisiert {real} · Gebühren {fees}', { date: deDate(r.first), dep: money(S.deposits, c), eq: money(S.equity, c), pnl: money(S.pnl, c), pct: pcs(S.pnlPct), real: money(S.realized, c), fees: money(S.fees, c) })}${S.rule != null ? ` · ${t('Regel gleiche Einzahlungen')} ${money(S.rule, c)}` : ''}${S.bhGold != null ? ` · Buy & Hold ${r.pair.gold} ${money(S.bhGold, c)}` : ''}${S.bhSilver != null ? ` · Buy & Hold ${r.pair.silver} ${money(S.bhSilver, c)}` : ''}`));
         const host = html('<div data-gsw-equity-chart></div>'); eqBody.append(host);
-        const series = [{ title: `Buch (${c})`, color: '#ffa028', data: r.points.map((p) => ({ time: p.date, value: p.equity })) }];
-        if (r.points.some((p) => p.rule != null)) series.push({ title: `Regel ${r.rule?.profile || ''}`.trim(), color: '#63a9ff', data: r.points.filter((p) => p.rule != null).map((p) => ({ time: p.date, value: p.rule })) });
+        const series = [{ title: `${t('Buch')} (${c})`, color: '#ffa028', data: r.points.map((p) => ({ time: p.date, value: p.equity })) }];
+        if (r.points.some((p) => p.rule != null)) series.push({ title: `${t('Regel')} ${r.rule?.profile || ''}`.trim(), color: '#63a9ff', data: r.points.filter((p) => p.rule != null).map((p) => ({ time: p.date, value: p.rule })) });
         if (r.points.some((p) => p.bhGold != null)) series.push({ title: `Buy & Hold ${r.pair.gold}`, color: '#f2d21b', data: r.points.filter((p) => p.bhGold != null).map((p) => ({ time: p.date, value: p.bhGold })) });
         if (r.points.some((p) => p.bhSilver != null)) series.push({ title: `Buy & Hold ${r.pair.silver}`, color: '#c0c0c0', data: r.points.filter((p) => p.bhSilver != null).map((p) => ({ time: p.date, value: p.bhSilver })) });
-        series.push({ title: 'Einzahlungen', color: '#777', flows: true, data: r.points.map((p) => ({ time: p.date, value: p.deposits })) });
+        series.push({ title: t('Einzahlungen'), color: '#777', flows: true, data: r.points.map((p) => ({ time: p.date, value: p.deposits })) });
         chart?.remove();
         chart = equityChart(host, series, { storeKey: 'gsw-book', cur: c });
       }
       for (const n of [r.method, ...(r.notes || [])].filter(Boolean)) eqBody.append(note(n));
-    } catch (e) { eqBody.replaceChildren(note(`Equity nicht verfügbar: ${e.message}`)); }
+    } catch (e) { eqBody.replaceChildren(note(t('Equity nicht verfügbar: {msg}', { msg: e.message }))); }
   };
   const nodes = [
-    note(`Wert des echten GSW-Buchs über die Zeit (${cur}): Buchungen + Tagesschlüsse; zum Vergleich die Regel (aktives Profil) sowie Buy & Hold Gold und Buy & Hold Silber mit denselben Einzahlungen. Darunter alle geschlossenen Lots mit Bearbeiten/Löschen.`),
+    note(t('Wert des echten GSW-Buchs über die Zeit ({cur}): Buchungen + Tagesschlüsse; zum Vergleich die Regel (aktives Profil) sowie Buy & Hold Gold und Buy & Hold Silber mit denselben Einzahlungen. Darunter alle geschlossenen Lots mit Bearbeiten/Löschen.', { cur })),
     eqBody,
   ];
   if (B.closed.length) {
     const tb = table(B.closed, [
-      { key: 'exitKind', label: 'Art', left: true, title: 'Swap = im Swap-Knopf verkauft, Verkauf = Einzelverkauf' },
-      { key: 'metal', label: 'Metall', left: true, fmt: metalName }, { key: 'symbol', label: 'Symbol', left: true }, { key: 'qty', label: 'Stück', fmt: (v) => deMax(v, 6) },
-      { key: 'buyDate', label: 'Kauf', fmt: deDate }, { key: 'buyPrice', label: 'Kauf-\nkurs', fmt: (v) => de(v, 4) }, { key: 'sellDate', label: 'Verkauf/\nSwap', fmt: deDate }, { key: 'sellPrice', label: 'Verk.-\nkurs', fmt: (v) => de(v, 4) },
-      { key: 'fees', label: 'Gebühren', fmt: (v) => (v ? de(v, 2) : '—'), title: 'Kauf- + Verkaufsgebühr (absolut)' },
-      { key: 'pnl', label: 'G/V', fmt: (v) => money(v), cls: (v) => (v > 0 ? 'up' : v < 0 ? 'down' : ''), title: 'Stück × (Verkaufskurs − Kaufkurs) − Gebühren, in Lot-Währung' }, { key: 'pnlPct', label: 'G/V\n%', fmt: (v) => pcs(v), cls: (v) => (v > 0 ? 'up' : v < 0 ? 'down' : '') },
-      { key: 'holdDaysHeld', label: 'Halte-\ndauer', fmt: (v) => (Number.isFinite(v) ? `${v} Tg` : '—'), title: 'Kalendertage Kauf → Verkauf' },
-      { key: 'taxFreeFrom', label: 'steuerfrei\nab', html: true, fmt: (v, r) => (v ? `<span class="${r.soldTaxFree ? 'up' : ''}" title="${r.soldTaxFree ? 'nach Fristende verkauft' : 'vor Fristende verkauft'} · Frist ${esc(String(d.holdMin?.days || 365))} Tage (aktives Profil). Keine Steuerberatung.">${deDate(v)}</span>` : '—') },
-      { key: 'note', label: 'Notiz', left: true, short: 24 },
-      { key: '_a', label: '', html: true, left: true, fmt: (_, r) => `<span class="ibtns">${iconBtn('data-gsw-edit', r.id, '✎', 'Bearbeiten (Datum, Kurs, Stück, Gebühren, Notiz)')}${iconBtn('data-gsw-reopen', r.id, '↺', 'Wieder öffnen')}${iconBtn('data-gsw-del', r.id, '✕', 'Löschen (mit Rückfrage)', 'del')}</span>` },
+      { key: 'exitKind', label: t('Art'), left: true, fmt: (v) => (v ? t(v) : '—'), title: t('Swap = im Swap-Knopf verkauft, Verkauf = Einzelverkauf') },
+      { key: 'metal', label: t('Metall'), left: true, fmt: metalName }, { key: 'symbol', label: 'Symbol', left: true }, { key: 'qty', label: t('Stück'), fmt: (v) => deMax(v, 6) },
+      { key: 'buyDate', label: t('Kauf'), fmt: deDate }, { key: 'buyPrice', label: t('Kauf-\nkurs'), fmt: (v) => de(v, 4) }, { key: 'sellDate', label: t('Verkauf/\nSwap'), fmt: deDate }, { key: 'sellPrice', label: t('Verk.-\nkurs'), fmt: (v) => de(v, 4) },
+      { key: 'fees', label: t('Gebühren'), fmt: (v) => (v ? de(v, 2) : '—'), title: t('Kauf- + Verkaufsgebühr (absolut)') },
+      { key: 'pnl', label: t('G/V'), fmt: (v) => money(v), cls: (v) => (v > 0 ? 'up' : v < 0 ? 'down' : ''), title: t('Stück × (Verkaufskurs − Kaufkurs) − Gebühren, in Lot-Währung') }, { key: 'pnlPct', label: t('G/V\n%'), fmt: (v) => pcs(v), cls: (v) => (v > 0 ? 'up' : v < 0 ? 'down' : '') },
+      { key: 'holdDaysHeld', label: t('Halte-\ndauer'), fmt: (v) => (Number.isFinite(v) ? t('{n} Tg', { n: v }) : '—'), title: t('Kalendertage Kauf → Verkauf') },
+      { key: 'taxFreeFrom', label: t('steuerfrei\nab'), html: true, fmt: (v, r) => (v ? `<span class="${r.soldTaxFree ? 'up' : ''}" title="${esc(`${r.soldTaxFree ? t('nach Fristende verkauft') : t('vor Fristende verkauft')} · ${t('Frist {n} Tage (aktives Profil). Keine Steuerberatung.', { n: d.holdMin?.days || 365 })}`)}">${deDate(v)}</span>` : '—') },
+      { key: 'note', label: t('Notiz'), left: true, short: 24 },
+      { key: '_a', label: '', html: true, left: true, fmt: (_, r) => `<span class="ibtns">${iconBtn('data-gsw-edit', r.id, '✎', t('Bearbeiten (Datum, Kurs, Stück, Gebühren, Notiz)'))}${iconBtn('data-gsw-reopen', r.id, '↺', t('Wieder öffnen'))}${iconBtn('data-gsw-del', r.id, '✕', t('Löschen (mit Rückfrage)'), 'del')}</span>` },
     ]);
     const wrap = html('<div data-gsw-hist></div>');
-    wrap.append(html(`<h4 style="margin:8px 0 2px">Historische Lots (${B.closed.length})</h4>`), tb, histDlg);
+    wrap.append(html(`<h4 style="margin:8px 0 2px">${t('Historische Lots ({n})', { n: B.closed.length })}</h4>`), tb, histDlg);
     nodes.push(wrap);
-  } else nodes.push(note('Noch keine geschlossenen Lots.'));
-  return collapsible('history', `📈 Historie: Equity des Buchs & historische Lots (${B.closed.length} geschlossen)`, nodes, { onOpen: loadEq });
+  } else nodes.push(note(t('Noch keine geschlossenen Lots.')));
+  return collapsible('history', `📈 ${t('Historie: Equity des Buchs & historische Lots ({n} geschlossen)', { n: B.closed.length })}`, nodes, { onOpen: loadEq });
 }
 
 // ================= GSWBT =================
@@ -696,13 +696,13 @@ async function gswbt(ctx) {
   let saved = {}; try { saved = JSON.parse(localStorage.getItem(BT_KEY) || '{}'); } catch {}
   const g0 = { U1: '78-96/1', gap: '2,3,4,5,6,8,10,12,14', S: '92-112/2', L2: '60-78/2', window: '60', costPct: '0.1', ...(saved.grid || {}) };
   const f0 = { start: '2016-10-21', end: '', wfStart: '2019-10-21', oosStart: '2023-10-20', ...saved };
-  ctx.el.replaceChildren(sect('GSW-Backtest · GSWBT · Grid, Robustheit (Nachbarschaftsmittel End-Unzen), Walk-Forward, OOS-Neustart'));
+  ctx.el.replaceChildren(sect(t('GSW-Backtest · GSWBT · Grid, Robustheit (Nachbarschaftsmittel End-Unzen), Walk-Forward, OOS-Neustart')));
   const form = html('<form style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0"></form>');
   const pp = pairPicker(pairs, { pairId: saved.pairId || activeP?.pairId || settings?.pairId || 'GLDSLV', custom: saved.custom || activeP?.custom || settings?.custom || {} });
   // Profile: laden füllt Paar, Sperre, Steuer und Einzelparameter
-  const profBar = html('<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;width:100%"><strong title="Parameter-Profile aus data/gsw-profiles.json (gemeinsam mit GSW)">Profil</strong></div>');
-  const profSel = html(`<select name="btProfile">${(PRF?.profiles || []).map((p) => `<option value="${esc(p.id)}"${p.id === PRF.activeId ? ' selected' : ''}>${esc(profLabel(p))}${p.id === PRF.activeId ? ' (aktiv in GSW)' : ''}</option>`).join('')}</select>`);
-  profBar.append(profSel, btn('Laden', 'Profil ins Formular laden: Handelspaar, Sperre, Steuer und Einzelparameter (Grid bleibt)', () => {
+  const profBar = html(`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;width:100%"><strong title="${esc(t('Parameter-Profile aus data/gsw-profiles.json (gemeinsam mit GSW)'))}">${t('Profil')}</strong></div>`);
+  const profSel = html(`<select name="btProfile">${(PRF?.profiles || []).map((p) => `<option value="${esc(p.id)}"${p.id === PRF.activeId ? ' selected' : ''}>${esc(profLabel(p))}${p.id === PRF.activeId ? ` (${t('aktiv in GSW')})` : ''}</option>`).join('')}</select>`);
+  profBar.append(profSel, btn(t('Laden'), t('Profil ins Formular laden: Handelspaar, Sperre, Steuer und Einzelparameter (Grid bleibt)'), () => {
     const p = (PRF?.profiles || []).find((x) => x.id === profSel.value); if (!p) return;
     pp.set({ pairId: p.pairId, custom: p.custom });
     const setv = (n, v) => { const el = form.querySelector(`[name=${n}]`); if (el) el.value = v == null ? '' : String(v); };
@@ -710,36 +710,36 @@ async function gswbt(ctx) {
     setv('taxMode', p.tax?.mode || 'none'); setv('taxRate', p.tax?.rate ?? 26.375); setv('taxAllowance', p.tax?.allowance ?? 0); setv('taxP23', p.tax?.p23 || 'auto'); setv('p23Rate', p.tax?.p23Rate ?? '');
     for (const [k] of PARAM_FIELDS) setv(`s_${k}`, p.params?.[k]);
     if (p.start) setv('start', p.start);
-    status.replaceChildren(note(`Profil „${p.name}“ geladen.${p.snapshot ? ` Snapshot: ${fmtSnap(p.snapshot)}` : ''}`));
+    status.replaceChildren(note(`${t('Profil „{name}“ geladen.', { name: p.name })}${p.snapshot ? ` Snapshot: ${fmtSnap(p.snapshot)}` : ''}`));
   }));
-  if (PRF?.implicit) profBar.append(html('<span class="hint" style="margin:0">implizit (data/gsw-profiles.json noch nicht angelegt)</span>'));
+  if (PRF?.implicit) profBar.append(html(`<span class="hint" style="margin:0">${t('implizit (data/gsw-profiles.json noch nicht angelegt)')}</span>`));
   form.append(profBar, pp);
   for (const [k, lab, tip] of [['start', 'Start', 'Signal-/Backtest-Start (Spec 2016-10-21)'], ['end', 'Ende', 'leer = letzter Schluss (Spec-Referenz: 2026-10-21)'], ['wfStart', 'WF ab', 'Walk-Forward: jährliche Neuwahl ab diesem Datum (leer = aus)'], ['oosStart', 'OOS ab', 'OOS-Neustart mit 10.000 ab diesem Datum (leer = aus)']])
-    form.append(html(`<label title="${esc(tip)}">${lab} <input name="${k}" type="date" value="${esc(f0[k] || '')}"></label>`));
-  const gridRow = html('<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;width:100%"><strong title="Bereich a-b/Schritt oder Liste 1,2,3">Grid</strong></div>');
+    form.append(html(`<label title="${esc(t(tip))}">${esc(t(lab))} <input name="${k}" type="date" value="${esc(f0[k] || '')}"></label>`));
+  const gridRow = html(`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;width:100%"><strong title="${esc(t('Bereich a-b/Schritt oder Liste 1,2,3'))}">Grid</strong></div>`);
   for (const [k, lab, tip] of [['U1', 'Einstieg U1', 'z. B. 78-96/1'], ['gap', 'Abstand U1−L1', 'Liste, z. B. 2,3,4,5,6,8,10,12,14 (L1 = U1 − Abstand)'], ['S', 'Spike S', 'z. B. 92-112/2'], ['L2', 'Spike-Exit L2', 'z. B. 60-78/2'], ['window', 'Median', 'z. B. 60 oder 40,60,80'], ['costPct', 'Kosten %', 'z. B. 0.1']])
-    gridRow.append(html(`<label title="${esc(tip)}">${lab} <input name="g_${k}" value="${esc(g0[k])}" style="width:${k === 'gap' ? 150 : 80}px"></label>`));
+    gridRow.append(html(`<label title="${esc(t(tip))}">${esc(t(lab))} <input name="g_${k}" value="${esc(g0[k])}" style="width:${k === 'gap' ? 150 : 80}px"></label>`));
   form.append(gridRow);
-  form.append(html(`<label title="Optionale Swap-Sperre: ein Regel-Swap wird aufgeschoben, solange die aktuelle Position jünger als N Tage ist (Anschaffung = letzter Swap bzw. Erstkauf). Nach Fristende Swap am nächsten Handelstag, sofern die Zustandsmaschine dann noch das andere Metall will; sonst entfällt er. Die Zustandsmaschine (inkl. Spike) läuft unverändert auf dem Signal weiter. Feste Einstellung, keine Grid-Achse. Keine Steuerberatung."><input type="checkbox" name="holdLock"${f0.holdLock ? ' checked' : ''}> Haltefrist als Swap-Sperre</label>`));
-  form.append(html(`<label title="Tage der Swap-Sperre (Default 365, gleiche Formel wie 'steuerfrei ab': Kauf + 1 Jahr + 1 Tag).">Tage <input name="holdDays" value="${esc(String(f0.holdDays || 365))}" inputmode="numeric" style="width:52px"></label>`));
-  const taxRow = html('<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;width:100%"><strong title="Keine Steuerberatung. Vereinfachtes Modell.">Steuer</strong></div>');
+  form.append(html(`<label title="${esc(t('Optionale Swap-Sperre: ein Regel-Swap wird aufgeschoben, solange die aktuelle Position jünger als N Tage ist (Anschaffung = letzter Swap bzw. Erstkauf). Nach Fristende Swap am nächsten Handelstag, sofern die Zustandsmaschine dann noch das andere Metall will; sonst entfällt er. Die Zustandsmaschine (inkl. Spike) läuft unverändert auf dem Signal weiter. Feste Einstellung, keine Grid-Achse. Keine Steuerberatung.'))}"><input type="checkbox" name="holdLock"${f0.holdLock ? ' checked' : ''}> ${t('Haltefrist als Swap-Sperre')}</label>`));
+  form.append(html(`<label title="${esc(t("Tage der Swap-Sperre (Default 365, gleiche Formel wie 'steuerfrei ab': Kauf + 1 Jahr + 1 Tag)."))}">${t('Tage')} <input name="holdDays" value="${esc(String(f0.holdDays || 365))}" inputmode="numeric" style="width:52px"></label>`));
+  const taxRow = html(`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;width:100%"><strong title="${esc(t('Keine Steuerberatung. Vereinfachtes Modell.'))}">${t('Steuer')}</strong></div>`);
   const tm = f0.taxMode === 'kest' ? 'kest' : 'none';
-  taxRow.append(html(`<label title="ohne Steuer = Rohertrag (z. B. physischer Swap außerhalb Deutschlands). Abgeltungsteuer + Soli = 25 % × 1,055 = 26,375 % auf jeden realisierten Gewinn (Swap = Verkauf + Neukauf), keine Kirchensteuer. Keine Steuerberatung.">Modus <select name="taxMode"><option value="none"${tm === 'none' ? ' selected' : ''}>ohne Steuer (Rohertrag)</option><option value="kest"${tm === 'kest' ? ' selected' : ''}>Abgeltungsteuer + Soli</option></select></label>`));
-  taxRow.append(html(`<label title="Satz in % (Default 26,375 = 25 % + 5,5 % Soli, ohne Kirchensteuer)">Satz % <input name="taxRate" value="${esc(String(f0.taxRate ?? '26.375'))}" style="width:60px"></label>`));
-  taxRow.append(html(`<label title="Optionaler Sparer-Pauschbetrag je Kalenderjahr in Paarwährung (Default 0). Gilt nicht für §23.">Pauschbetrag <input name="taxAllowance" value="${esc(String(f0.taxAllowance ?? '0'))}" inputmode="numeric" style="width:60px"></label>`));
+  taxRow.append(html(`<label title="${esc(t('ohne Steuer = Rohertrag (z. B. physischer Swap außerhalb Deutschlands). Abgeltungsteuer + Soli = 25 % × 1,055 = 26,375 % auf jeden realisierten Gewinn (Swap = Verkauf + Neukauf), keine Kirchensteuer. Keine Steuerberatung.'))}">${t('Modus')} <select name="taxMode"><option value="none"${tm === 'none' ? ' selected' : ''}>${t('ohne Steuer (Rohertrag)')}</option><option value="kest"${tm === 'kest' ? ' selected' : ''}>${t('Abgeltungsteuer + Soli')}</option></select></label>`));
+  taxRow.append(html(`<label title="${esc(t('Satz in % (Default 26,375 = 25 % + 5,5 % Soli, ohne Kirchensteuer)'))}">${t('Satz %')} <input name="taxRate" value="${esc(String(f0.taxRate ?? '26.375'))}" style="width:60px"></label>`));
+  taxRow.append(html(`<label title="${esc(t('Optionaler Sparer-Pauschbetrag je Kalenderjahr in Paarwährung (Default 0). Gilt nicht für §23.'))}">${t('Pauschbetrag')} <input name="taxAllowance" value="${esc(String(f0.taxAllowance ?? '0'))}" inputmode="numeric" style="width:60px"></label>`));
   const p23m = ['auto', 'on', 'off'].includes(f0.taxP23) ? f0.taxP23 : 'auto';
-  taxRow.append(html(`<label title="§23 EStG (privates Veräußerungsgeschäft) nur bei Paaren mit Lieferanspruch (Art physical-delivery, z. B. 8PSG/8PSB): Gewinne ab „steuerfrei ab“ (Kauf + 1 Jahr + 1 Tag) steuerfrei, davor mit dem §23-Satz; Verluste nach der Frist zählen nicht. auto = an, wenn die Haltefrist-Option des Paars in GSW an ist. Für alle anderen Arten gilt immer die Abgeltungsteuer.">§23 <select name="taxP23"><option value="auto"${p23m === 'auto' ? ' selected' : ''}>auto</option><option value="on"${p23m === 'on' ? ' selected' : ''}>an (nur Lieferanspruch)</option><option value="off"${p23m === 'off' ? ' selected' : ''}>aus</option></select></label>`));
-  taxRow.append(html(`<label title="§23 wird eigentlich mit dem persönlichen Einkommensteuersatz (+ Soli) besteuert, nicht mit 26,375 %. Hier deinen Satz eintragen; leer = wie Satz oben.">§23-Satz % <input name="p23Rate" value="${esc(String(f0.p23Rate ?? ''))}" placeholder="wie oben" style="width:60px"></label>`));
-  taxRow.append(html('<span class="hint" title="Vereinfachung">keine Steuerberatung · Währungseffekte ignoriert (Gewinn in Paarwährung)</span>'));
+  taxRow.append(html(`<label title="${esc(t('§23 EStG (privates Veräußerungsgeschäft) nur bei Paaren mit Lieferanspruch (Art physical-delivery, z. B. 8PSG/8PSB): Gewinne ab „steuerfrei ab“ (Kauf + 1 Jahr + 1 Tag) steuerfrei, davor mit dem §23-Satz; Verluste nach der Frist zählen nicht. auto = an, wenn die Haltefrist-Option des Paars in GSW an ist. Für alle anderen Arten gilt immer die Abgeltungsteuer.'))}">§23 <select name="taxP23"><option value="auto"${p23m === 'auto' ? ' selected' : ''}>auto</option><option value="on"${p23m === 'on' ? ' selected' : ''}>${t('an (nur Lieferanspruch)')}</option><option value="off"${p23m === 'off' ? ' selected' : ''}>${t('aus')}</option></select></label>`));
+  taxRow.append(html(`<label title="${esc(t('§23 wird eigentlich mit dem persönlichen Einkommensteuersatz (+ Soli) besteuert, nicht mit 26,375 %. Hier deinen Satz eintragen; leer = wie Satz oben.'))}">${t('§23-Satz %')} <input name="p23Rate" value="${esc(String(f0.p23Rate ?? ''))}" placeholder="${esc(t('wie oben'))}" style="width:60px"></label>`));
+  taxRow.append(html(`<span class="hint" title="${esc(t('Vereinfachung'))}">${t('keine Steuerberatung · Währungseffekte ignoriert (Gewinn in Paarwährung)')}</span>`));
   form.append(taxRow);
   const s0 = { ...(activeP?.params || { U1: 90, L1: 82, S: 100, L2: 66, window: 60, costPct: 0.1 }), ...(saved.single || {}) };
-  const singleRow = html('<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;width:100%"><strong title="Ein Lauf mit festen Parametern (ohne Grid)">Einzellauf</strong></div>');
+  const singleRow = html(`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;width:100%"><strong title="${esc(t('Ein Lauf mit festen Parametern (ohne Grid)'))}">${t('Einzellauf')}</strong></div>`);
   for (const [k, lab, tip] of PARAM_FIELDS) singleRow.append(html(`<label title="${esc(t(tip))}">${esc(t(lab))} <input name="s_${k}" value="${esc(String(s0[k] ?? ''))}" inputmode="decimal" style="width:52px"></label>`));
-  singleRow.append(btn('Einzellauf', 'Backtest mit diesen festen Parametern (Paar, Zeitraum, Sperre, Steuer wie oben)', () => runSingleNow()), btn('Als Profil speichern', 'Einzellauf rechnen und als Profil speichern (Name abfragen, Kennzahlen als Snapshot)', () => runSingleNow(true)));
+  singleRow.append(btn(t('Einzellauf'), t('Backtest mit diesen festen Parametern (Paar, Zeitraum, Sperre, Steuer wie oben)'), () => runSingleNow()), btn(t('Als Profil speichern'), t('Einzellauf rechnen und als Profil speichern (Name abfragen, Kennzahlen als Snapshot)'), () => runSingleNow(true)));
   form.append(singleRow);
-  const run = html('<button type="submit">Backtest starten</button>');
-  form.append(run, btn('Spec-Grid', 'Grid wie v3 grid.py (15.570 Hybrid-Zellen)', () => { for (const [k, v] of Object.entries({ U1: '78-96/1', gap: '2,3,4,5,6,8,10,12,14', S: '92-112/2', L2: '60-78/2', window: '60', costPct: '0.1' })) form.querySelector(`[name=g_${k}]`).value = v; }));
-  ctx.el.append(form, note('Signal fix aus GLD/SLV + GC=F/SI=F. Ausführung, Equity und Kosten mit den Kursen des gewählten Paars (Paarwährung, Start 10.000). Zelle mit L2 < L1 und S > U1. Auswahl = max. Nachbarschaftsmittel der End-Unzen (±1 Gitterschritt je Achse), nicht die Zelle mit dem höchsten Rohwert. Haltefrist als Swap-Sperre (optional): Zustandsmaschine unverändert, nur die Ausführung wird aufgeschoben oder entfällt.'));
+  const run = html(`<button type="submit">${t('Backtest starten')}</button>`);
+  form.append(run, btn('Spec-Grid', t('Grid wie v3 grid.py (15.570 Hybrid-Zellen)'), () => { for (const [k, v] of Object.entries({ U1: '78-96/1', gap: '2,3,4,5,6,8,10,12,14', S: '92-112/2', L2: '60-78/2', window: '60', costPct: '0.1' })) form.querySelector(`[name=g_${k}]`).value = v; }));
+  ctx.el.append(form, note(t(t(t('Signal fix aus GLD/SLV + GC=F/SI=F. Ausführung, Equity und Kosten mit den Kursen des gewählten Paars (Paarwährung, Start 10.000). Zelle mit L2 < L1 und S > U1. Auswahl = max. Nachbarschaftsmittel der End-Unzen (±1 Gitterschritt je Achse), nicht die Zelle mit dem höchsten Rohwert. Haltefrist als Swap-Sperre (optional): Zustandsmaschine unverändert, nur die Ausführung wird aufgeschoben oder entfällt.')))));
   const status = document.createElement('div'), singleHost = document.createElement('div'), out = document.createElement('div');
   ctx.el.append(status, singleHost, out);
   const singleCharts = [];
@@ -753,29 +753,29 @@ async function gswbt(ctx) {
   /** Profil aus einem Lauf speichern: Paar/Sperre/Steuer aus dem Request, Parameter und Kennzahlen aus dem Lauf. */
   async function saveRunAsProfile(S, req, source) {
     const p = S.params, m = S.metrics;
-    const name = prompt(`Profilname (${p.U1}/${p.L1}/${p.S}/${p.L2} · ${S.pair?.label || req.pairId}):`, `${S.pair?.label || req.pairId} ${p.U1}/${p.L1}/${p.S}/${p.L2}${req.holdLock ? ` Sperre ${req.holdDays}` : ''}${req.taxMode === 'kest' ? ' KapESt' : ''}`);
+    const name = prompt(`${t('Profilname')} (${p.U1}/${p.L1}/${p.S}/${p.L2} · ${S.pair?.label || req.pairId}):`, `${S.pair?.label || req.pairId} ${p.U1}/${p.L1}/${p.S}/${p.L2}${req.holdLock ? ` ${t('Sperre')} ${req.holdDays}` : ''}${req.taxMode === 'kest' ? ' KapESt' : ''}`);
     if (!name) return;
-    const activate = confirm('Profil gleich in GSW aktivieren? (OK = aktivieren, Abbrechen = nur speichern)');
+    const activate = confirm(t(t(t('Profil gleich in GSW aktivieren? (OK = aktivieren, Abbrechen = nur speichern)'))));
     const profile = { name, pairId: req.pairId, custom: req.custom, params: p, start: req.start || '2016-10-21', hold: { on: !!req.holdLock, days: req.holdDays || 365 },
-      tax: { mode: req.taxMode || 'none', rate: req.taxRate, allowance: req.taxAllowance, p23: req.taxP23 || 'auto', p23Rate: req.p23Rate }, note: `aus GSWBT (${source})`,
+      tax: { mode: req.taxMode || 'none', rate: req.taxRate, allowance: req.taxAllowance, p23: req.taxP23 || 'auto', p23Rate: req.p23Rate }, note: t('aus GSWBT ({source})', { source }),
       snapshot: { start: m.startDate, end: m.endDate, endValue: m.endValue, cagr: m.cagr, maxdd: m.maxdd, switches: m.switches, lapsed: m.lapsed, taxPaid: m.taxPaid, endValueAfterLiq: m.endValueAfterLiq, cagrAfterLiq: m.cagrAfterLiq, currency: S.currency, pair: S.pair?.label, source, at: new Date().toISOString() } };
     try {
       const r = await api.post('/api/gsw/profiles', { profile, activate });
       PRF = { ...PRF, ...r }; profSel.append(html(`<option value="${esc(r.profile.id)}">${esc(profLabel(r.profile))}</option>`));
-      alert(`Profil „${r.profile.name}“ gespeichert${activate ? ' und in GSW aktiviert' : ''}.`);
-    } catch (e) { alert(`Nicht gespeichert: ${e.message}`); }
+      alert(activate ? t('Profil „{name}“ gespeichert und in GSW aktiviert.', { name: r.profile.name }) : t('Profil „{name}“ gespeichert.', { name: r.profile.name }));
+    } catch (e) { alert(t('Nicht gespeichert: {msg}', { msg: e.message })); }
   }
   async function runSingleNow(andSave = false) {
     const req = readReq();
     try { localStorage.setItem(BT_KEY, JSON.stringify(req)); } catch {}
-    status.replaceChildren(note('Einzellauf…'));
+    status.replaceChildren(note(t('Einzellauf…')));
     try {
       const S = await api.post('/api/gsw/run', { ...req, params: req.single });
-      status.replaceChildren(note(`Einzellauf fertig · ${S.pair.label} (${S.currency})`));
+      status.replaceChildren(note(`${t('Einzellauf fertig')} · ${S.pair.label} (${S.currency})`));
       singleCharts.splice(0).forEach((c) => c.remove());
-      renderRun(singleHost, S, 'Einzellauf', req, singleCharts);
-      if (andSave) await saveRunAsProfile(S, req, 'Einzellauf');
-    } catch (e) { status.replaceChildren(note(`Fehler: ${e.message}`)); }
+      renderRun(singleHost, S, t('Einzellauf'), req, singleCharts);
+      if (andSave) await saveRunAsProfile(S, req, t('Einzellauf'));
+    } catch (e) { status.replaceChildren(note(t('Fehler: {msg}', { msg: e.message }))); }
   }
   const selCharts = [];
   ctx.onCleanup?.(() => { singleCharts.forEach((c) => c.remove()); selCharts.forEach((c) => c.remove()); });
@@ -783,9 +783,9 @@ async function gswbt(ctx) {
   function renderRun(host, S, label, req, chartList) {
     host.replaceChildren();
     const p = S.params, cur = S.currency, pair = S.pair;
-    host.append(sect(`${label}: U1 ${p.U1} · L1 ${p.L1} · S ${p.S} · L2 ${p.L2} · Median ${p.window} · Kosten ${deMax(p.costPct, 3)} % · ${pair.label}`));
+    host.append(sect(`${label}: U1 ${p.U1} · L1 ${p.L1} · S ${p.S} · L2 ${p.L2} · Median ${p.window} · ${t('Kosten')} ${deMax(p.costPct, 3)} % · ${pair.label}`));
     const bar = html('<div style="display:flex;gap:8px;margin:4px 0"></div>');
-    bar.append(btn('Als Profil speichern', 'Diese Parameter mit Paar, Sperre und Steuer als Profil speichern (data/gsw-profiles.json); Kennzahlen als Snapshot', () => saveRunAsProfile(S, req, label)), btn('GSW öffnen', '', () => ctx.go('GSW')));
+    bar.append(btn(t('Als Profil speichern'), t('Diese Parameter mit Paar, Sperre und Steuer als Profil speichern (data/gsw-profiles.json); Kennzahlen als Snapshot'), () => saveRunAsProfile(S, req, label)), btn(t('GSW öffnen'), '', () => ctx.go('GSW')));
     host.append(bar);
     const rows = [[label, S], ['Buy & Hold ' + pair.gold, { metrics: S.bh.gold, bhOnly: true }], ['Buy & Hold ' + pair.silver, { metrics: S.bh.silver, bhOnly: true }]];
     host.append(metricsTable(rows, cur));
@@ -798,26 +798,26 @@ async function gswbt(ctx) {
       { title: `B&H ${pair.silver}`, color: '#c0c0c0', data: pt(c.bhSilver) },
     ], { storeKey: 'gswbt', cur }));
     const ozHost = document.createElement('div');
-    if (c.oz.some(Number.isFinite)) { host.append(sect('Gold-Unzen-Äquivalent (Equity × FX / GC=F)'), ozHost); chartList.push(multiChart(ozHost, [{ title: 'Gold-oz', color: '#f2d21b', data: c.oz.map((v, i) => ({ time: toTime(c.dates[i]), value: v })) }], { height: 200 })); }
-    host.append(sect(`Wechsel (${S.trades.length})`), tradesTable(S.trades, cur, pair));
+    if (c.oz.some(Number.isFinite)) { host.append(sect(t('Gold-Unzen-Äquivalent (Equity × FX / GC=F)')), ozHost); chartList.push(multiChart(ozHost, [{ title: 'Gold-oz', color: '#f2d21b', data: c.oz.map((v, i) => ({ time: toTime(c.dates[i]), value: v })) }], { height: 200 })); }
+    host.append(sect(t('Wechsel ({n})', { n: S.trades.length })), tradesTable(S.trades, cur, pair));
   }
   form.onsubmit = async (e) => {
     e.preventDefault();
     const req = readReq();
     try { localStorage.setItem(BT_KEY, JSON.stringify(req)); } catch {}
-    run.disabled = true; status.replaceChildren(note('Lade Kurse…'));
+    run.disabled = true; status.replaceChildren(note(t('Lade Kurse…')));
     try {
       const job = await api.post('/api/gsw/bt', req);
       const poll = async () => {
         if (!ctx.live()) return;
         const j = await api.get(`/api/gsw/bt?id=${encodeURIComponent(job.id)}`);
-        if (j.status === 'done') { run.disabled = false; status.replaceChildren(note(`Fertig: ${j.result.cells.toLocaleString(locale())} Zellen in ${(j.result.ms / 1000).toLocaleString(locale())} s · ${j.pair.label} (${j.pair.currency}) · ${deDate(j.result.span.start)} – ${deDate(j.result.span.end)} (${j.result.span.days} Tage)`)); renderResult(j.result, req); return; }
-        if (j.status === 'error') { run.disabled = false; status.replaceChildren(note(`Fehler: ${j.error}`)); return; }
-        status.replaceChildren(html(`<p class="hint">${j.status === 'loading' ? 'Lade Kurse…' : `Grid ${j.progress.toLocaleString(locale())} / ${j.total.toLocaleString(locale())}`} <progress max="${j.total || 1}" value="${j.progress || 0}"></progress></p>`));
+        if (j.status === 'done') { run.disabled = false; status.replaceChildren(note(`${t('Fertig: {n} Zellen in {s} s', { n: j.result.cells.toLocaleString(locale()), s: (j.result.ms / 1000).toLocaleString(locale()) })} · ${j.pair.label} (${j.pair.currency}) · ${deDate(j.result.span.start)} – ${deDate(j.result.span.end)} (${t('{n} Tage', { n: j.result.span.days })})`)); renderResult(j.result, req); return; }
+        if (j.status === 'error') { run.disabled = false; status.replaceChildren(note(t('Fehler: {msg}', { msg: j.error }))); return; }
+        status.replaceChildren(html(`<p class="hint">${j.status === 'loading' ? t('Lade Kurse…') : `Grid ${j.progress.toLocaleString(locale())} / ${j.total.toLocaleString(locale())}`} <progress max="${j.total || 1}" value="${j.progress || 0}"></progress></p>`));
         setTimeout(poll, 600);
       };
       poll();
-    } catch (err) { run.disabled = false; status.replaceChildren(note(`Fehler: ${err.message}`)); }
+    } catch (err) { run.disabled = false; status.replaceChildren(note(t('Fehler: {msg}', { msg: err.message }))); }
   };
 
   function renderResult(r, req) {
@@ -828,16 +828,16 @@ async function gswbt(ctx) {
     const selHost = document.createElement('div');
     const showSelected = (S, label) => { selCharts.splice(0).forEach((c) => c.remove()); renderRun(selHost, S, label, req, selCharts); };
     out.append(selHost);
-    showSelected(sel, r.selectedIsPick ? 'Robust-Auswahl (Rang 1 nach Nachbarschaftsmittel)' : 'Auswahl');
+    showSelected(sel, r.selectedIsPick ? t('Robust-Auswahl (Rang 1 nach Nachbarschaftsmittel)') : t('Auswahl'));
     // Vergleich
-    const cmp = [['Robust-Auswahl', sel]];
-    if (r.wf && !r.wf.error) cmp.push([`Walk-Forward ab ${deDate(r.wf.metrics.startDate)} (jährl. neu)`, r.wf]);
-    if (r.oos) { cmp.push([`OOS-Neustart ${deDate(r.oos.start)} · Auswahl fest`, r.oos.fixed]); cmp.push([`OOS-Neustart ${deDate(r.oos.start)} · nur Daten bis dahin gewählt`, r.oos.picked]); }
-    out.append(sect('Vergleich: statisch, Walk-Forward, OOS (Neustart mit 10.000, Start in Gold)'), metricsTable(cmp, cur, true));
+    const cmp = [[t('Robust-Auswahl'), sel]];
+    if (r.wf && !r.wf.error) cmp.push([t('Walk-Forward ab {date} (jährl. neu)', { date: deDate(r.wf.metrics.startDate) }), r.wf]);
+    if (r.oos) { cmp.push([t('OOS-Neustart {date} · Auswahl fest', { date: deDate(r.oos.start) }), r.oos.fixed]); cmp.push([t('OOS-Neustart {date} · nur Daten bis dahin gewählt', { date: deDate(r.oos.start) }), r.oos.picked]); }
+    out.append(sect(t(t(t('Vergleich: statisch, Walk-Forward, OOS (Neustart mit 10.000, Start in Gold)')))), metricsTable(cmp, cur, true));
     if (r.wf?.error) out.append(note(`Walk-Forward: ${r.wf.error}`));
     if (r.wf?.plan) {
-      out.append(sect('Walk-Forward-Plan (Wahl je Jahrestag mit Daten bis dahin)'), table(r.wf.plan, [
-        { key: 'date', label: 'Ab', fmt: deDate }, { key: 'U1', label: 'U1' }, { key: 'L1', label: 'L1' }, { key: 'S', label: 'S' }, { key: 'L2', label: 'L2' }, { key: 'window', label: 'Median' }, { key: 'costPct', label: 'Kosten %', fmt: (v) => deMax(v, 3) },
+      out.append(sect(t(t(t('Walk-Forward-Plan (Wahl je Jahrestag mit Daten bis dahin)')))), table(r.wf.plan, [
+        { key: 'date', label: t('Ab'), fmt: deDate }, { key: 'U1', label: 'U1' }, { key: 'L1', label: 'L1' }, { key: 'S', label: 'S' }, { key: 'L2', label: 'L2' }, { key: 'window', label: 'Median' }, { key: 'costPct', label: t('Kosten %'), fmt: (v) => deMax(v, 3) },
       ]));
       const wfHost = document.createElement('div'); out.append(wfHost);
       const c = r.wf.curve; const pt = (a) => a.map((v, i) => ({ time: c.dates[i], value: v }));
@@ -845,17 +845,17 @@ async function gswbt(ctx) {
     }
     // Grid-Tabelle
     const G = r.grid;
-    if (r.tax) out.append(note('Grid mit Steuer: Auswahl nach Nachbarschaftsmittel der End-Unzen nach gezahlter Steuer (ohne Liquidationssteuer).'));
-    out.append(sect(`Grid: ${G.total.toLocaleString(locale())} Zellen · Roh-Bester ${G.rawBest.U1}/${G.rawBest.L1}/${G.rawBest.S}/${G.rawBest.L2} (${de(G.rawBest.ozEnd, 3)} oz, robust Rang ${G.rawBest.rankRobust}) · Robust-Bester ${G.robustBest.U1}/${G.robustBest.L1}/${G.robustBest.S}/${G.robustBest.L2} (roh Rang ${G.robustBest.rankRaw})`));
-    out.append(note(`Gezeigt: ${G.rows.length.toLocaleString(locale())} Zeilen (beste nach Robust- und Roh-Rang). Klick auf Spaltenkopf sortiert, Klick auf Zeile rechnet diese Zelle im Detail (oben). Ränge: gleicher Wert = gleicher Rang.`));
+    if (r.tax) out.append(note(t(t(t('Grid mit Steuer: Auswahl nach Nachbarschaftsmittel der End-Unzen nach gezahlter Steuer (ohne Liquidationssteuer).')))));
+    out.append(sect(t('Grid: {n} Zellen · Roh-Bester {raw} ({oz} oz, robust Rang {rr}) · Robust-Bester {rob} (roh Rang {ra})', { n: G.total.toLocaleString(locale()), raw: `${G.rawBest.U1}/${G.rawBest.L1}/${G.rawBest.S}/${G.rawBest.L2}`, oz: de(G.rawBest.ozEnd, 3), rr: G.rawBest.rankRobust, rob: `${G.robustBest.U1}/${G.robustBest.L1}/${G.robustBest.S}/${G.robustBest.L2}`, ra: G.robustBest.rankRaw })));
+    out.append(note(t('Gezeigt: {n} Zeilen (beste nach Robust- und Roh-Rang). Klick auf Spaltenkopf sortiert, Klick auf Zeile rechnet diese Zelle im Detail (oben). Ränge: gleicher Wert = gleicher Rang.', { n: G.rows.length.toLocaleString(locale()) })));
     const cols = [
-      { key: 'rankRobust', label: 'Rang\nrobust' }, { key: 'rankRaw', label: 'Rang\nroh' },
-      { key: 'U1', label: 'U1' }, { key: 'L1', label: 'L1' }, { key: 'S', label: 'S' }, { key: 'L2', label: 'L2' }, { key: 'window', label: 'Median' }, { key: 'costPct', label: 'Kosten\n%', fmt: (v) => deMax(v, 3) },
-      { key: 'nbOzEnd', label: 'Nachb.-Mittel\nEnd-oz', fmt: (v) => de(v, 4), title: 'Mittel der End-Unzen über die Nachbarzellen (±1 Gitterschritt je Achse)' },
-      { key: 'ozEnd', label: 'End-oz\n(roh)', fmt: (v) => de(v, 4) },
-      { key: 'endValue', label: `Endwert\n${cur}`, fmt: (v) => money(v) }, { key: 'maxdd', label: 'MaxDD', fmt: (v) => pc(v) }, { key: 'switches', label: 'Wechsel' }, { key: 'timeInSilver', label: 'Zeit\nSilber', fmt: (v) => pc(v, 1) },
-      ...(r.tax ? [{ key: 'taxPaid', label: `Steuer\n${cur}`, fmt: (v) => money(v) }, { key: 'endValueAfterLiq', label: `Endwert n.\nLiq. ${cur}`, fmt: (v) => money(v) }] : []),
-      { key: '_p', label: '', html: true, left: true, sort: false, fmt: (_, row) => iconBtn('data-gsw-saveprof', `${row.U1}|${row.L1}|${row.S}|${row.L2}|${row.window}|${row.costPct}`, '＋P', 'Als Profil speichern (rechnet die Zelle, Name abfragen, Kennzahlen als Snapshot)', 'txt') },
+      { key: 'rankRobust', label: t('Rang\nrobust') }, { key: 'rankRaw', label: t('Rang\nroh') },
+      { key: 'U1', label: 'U1' }, { key: 'L1', label: 'L1' }, { key: 'S', label: 'S' }, { key: 'L2', label: 'L2' }, { key: 'window', label: 'Median' }, { key: 'costPct', label: t('Kosten\n%'), fmt: (v) => deMax(v, 3) },
+      { key: 'nbOzEnd', label: t('Nachb.-Mittel\nEnd-oz'), fmt: (v) => de(v, 4), title: t('Mittel der End-Unzen über die Nachbarzellen (±1 Gitterschritt je Achse)') },
+      { key: 'ozEnd', label: t('End-oz\n(roh)'), fmt: (v) => de(v, 4) },
+      { key: 'endValue', label: `${t('Endwert')}\n${cur}`, fmt: (v) => money(v) }, { key: 'maxdd', label: 'MaxDD', fmt: (v) => pc(v) }, { key: 'switches', label: t('Wechsel') }, { key: 'timeInSilver', label: t('Zeit\nSilber'), fmt: (v) => pc(v, 1) },
+      ...(r.tax ? [{ key: 'taxPaid', label: `${t('Steuer')}\n${cur}`, fmt: (v) => money(v) }, { key: 'endValueAfterLiq', label: `${t('Endwert n.\nLiq.')} ${cur}`, fmt: (v) => money(v) }] : []),
+      { key: '_p', label: '', html: true, left: true, sort: false, fmt: (_, row) => iconBtn('data-gsw-saveprof', `${row.U1}|${row.L1}|${row.S}|${row.L2}|${row.window}|${row.costPct}`, '＋P', t('Als Profil speichern (rechnet die Zelle, Name abfragen, Kennzahlen als Snapshot)'), 'txt') },
     ];
     let sorted = { col: 0, dir: 'asc' }, rows = G.rows;
     const gridHost = document.createElement('div'); out.append(gridHost);
@@ -863,13 +863,13 @@ async function gswbt(ctx) {
       const b = e.target.closest('[data-gsw-saveprof]'); if (!b) return;
       e.stopPropagation(); e.preventDefault();
       const [U1, L1, S, L2, window, costPct] = b.dataset.gswSaveprof.split('|').map(Number);
-      try { const R = await api.post('/api/gsw/run', { ...req, params: { U1, L1, S, L2, window, costPct } }); await saveRunAsProfile(R, req, `Grid-Zeile ${U1}/${L1}/${S}/${L2}`); } catch (err) { alert(err.message); }
+      try { const R = await api.post('/api/gsw/run', { ...req, params: { U1, L1, S, L2, window, costPct } }); await saveRunAsProfile(R, req, `${t('Grid-Zeile')} ${U1}/${L1}/${S}/${L2}`); } catch (err) { alert(err.message); }
     }, true);
     const paint = () => gridHost.replaceChildren(table(rows, cols, { max: 1500, sorted, onSort: (i) => { sorted = { col: i, dir: sorted.col === i && sorted.dir === 'desc' ? 'asc' : sorted.col === i ? 'desc' : (i <= 1 ? 'asc' : 'desc') }; rows = sortRows(G.rows, cols[i], sorted.dir); paint(); }, onRow: async (row) => {
       try {
         const p = { U1: row.U1, L1: row.L1, S: row.S, L2: row.L2, window: row.window, costPct: row.costPct };
         const S = await api.post('/api/gsw/run', { ...pp.read(), ...req, params: p });
-        showSelected(S, `Zelle (Rang robust ${row.rankRobust}, roh ${row.rankRaw})`); selHost.scrollIntoView?.({ behavior: 'smooth' });
+        showSelected(S, t('Zelle (Rang robust {rr}, roh {ra})', { rr: row.rankRobust, ra: row.rankRaw })); selHost.scrollIntoView?.({ behavior: 'smooth' });
       } catch (e) { alert(e.message); }
     } }));
     paint();
@@ -877,28 +877,28 @@ async function gswbt(ctx) {
     const dq = (r.notes || []).map((n) => dqRe.exec(n)).filter(Boolean).map((m) => ({ level: m[1] === '⚠' ? 'warn' : 'info', text: m[2] }));
     if (dq.length) out.prepend(dataQualityBox(dq));
     for (const n of (r.notes || []).filter((x) => !dqRe.test(x))) out.append(note(n));
-    out.append(note(`Sharpe neu berechnet (Tagesrenditen, rf = 0, × √252); in der Spezifikation v3 nicht berechnet. CAGR auf 10.000 Startkapital (nicht 9.990 nach Erstkauf). Buy & Hold ohne Kosten und ohne Steuer. ${r.tax ? '' : 'Steuern, '}TER, Spreads nicht enthalten.`));
+    out.append(note(`${t('Sharpe neu berechnet (Tagesrenditen, rf = 0, × √252); in der Spezifikation v3 nicht berechnet. CAGR auf 10.000 Startkapital (nicht 9.990 nach Erstkauf). Buy & Hold ohne Kosten und ohne Steuer.')} ${r.tax ? t('TER, Spreads nicht enthalten.') : t('Steuern, TER, Spreads nicht enthalten.')}`));
     if (r.tax) out.append(note(taxNote(r.tax)));
   }
 }
 
 function metricsTable(rows, cur, withParams = false) {
   return table(rows.map(([name, S]) => ({ name, ...S.metrics, params: S.params, bhOnly: S.bhOnly })), [
-    { key: 'name', label: 'Variante', left: true },
-    ...(withParams ? [{ key: 'params', label: 'Parameter', left: true, fmt: (p, r) => (r.name.startsWith('Walk') ? 'jährlich' : p ? `${p.U1}/${p.L1}/${p.S}/${p.L2} · ${p.window} · ${p.costPct} %` : '—') }] : []),
-    { key: 'startDate', label: 'Start', fmt: deDate }, { key: 'endDate', label: 'Ende', fmt: deDate },
-    { key: 'endValue', label: `Endwert\n${cur}`, fmt: (v) => money(v) }, { key: 'cagr', label: 'CAGR', fmt: (v) => pc(v) }, { key: 'maxdd', label: 'MaxDD', fmt: (v) => pc(v) },
-    { key: 'switches', label: 'Wechsel', fmt: (v, r) => (r.bhOnly ? '—' : String(v)) }, { key: 'timeInSilver', label: 'Zeit\nSilber', fmt: (v) => (Number.isFinite(v) ? pc(v, 1) : '—') },
-    { key: 'deferred', label: 'aufgeschoben', fmt: (v, r) => (r.bhOnly ? '—' : (v == null ? '—' : String(v))), title: 'Ausgeführte Regel-Swaps, die wegen der Haltefrist-Sperre später als T+1 ausgeführt wurden' },
-    { key: 'lapsed', label: 'entfallen', fmt: (v, r) => (r.bhOnly ? '—' : (v == null ? '—' : String(v))), title: 'Vorgemerkte Swaps, die am ersten Tag nach Fristende entfielen, weil die Regel das andere Metall nicht mehr wollte' },
-    { key: 'avgDelay', label: 'Ø Verzögerung\nTage', fmt: (v, r) => (r.bhOnly || !Number.isFinite(v) ? '—' : de(v, 1)), title: 'Mittlere Kalendertage von Signal- bis Ausführungstag, nur über aufgeschobene ausgeführte Swaps' },
-    { key: 'goldOz', label: 'End-\nGold-oz', fmt: (v) => de(v, 4) }, { key: 'sharpe', label: 'Sharpe\n(neu)', fmt: (v) => de(v, 2), title: 'Tagesrenditen, rf = 0, annualisiert mit √252' },
+    { key: 'name', label: t('Variante'), left: true },
+    ...(withParams ? [{ key: 'params', label: 'Parameter', left: true, fmt: (p, r) => (r.name.startsWith('Walk') ? t('jährlich') : p ? `${p.U1}/${p.L1}/${p.S}/${p.L2} · ${p.window} · ${p.costPct} %` : '—') }] : []),
+    { key: 'startDate', label: 'Start', fmt: deDate }, { key: 'endDate', label: t('Ende'), fmt: deDate },
+    { key: 'endValue', label: `${t('Endwert')}\n${cur}`, fmt: (v) => money(v) }, { key: 'cagr', label: 'CAGR', fmt: (v) => pc(v) }, { key: 'maxdd', label: 'MaxDD', fmt: (v) => pc(v) },
+    { key: 'switches', label: t('Wechsel'), fmt: (v, r) => (r.bhOnly ? '—' : String(v)) }, { key: 'timeInSilver', label: t('Zeit\nSilber'), fmt: (v) => (Number.isFinite(v) ? pc(v, 1) : '—') },
+    { key: 'deferred', label: t('aufgeschoben'), fmt: (v, r) => (r.bhOnly ? '—' : (v == null ? '—' : String(v))), title: t('Ausgeführte Regel-Swaps, die wegen der Haltefrist-Sperre später als T+1 ausgeführt wurden') },
+    { key: 'lapsed', label: t('entfallen'), fmt: (v, r) => (r.bhOnly ? '—' : (v == null ? '—' : String(v))), title: t('Vorgemerkte Swaps, die am ersten Tag nach Fristende entfielen, weil die Regel das andere Metall nicht mehr wollte') },
+    { key: 'avgDelay', label: t('Ø Verzögerung\nTage'), fmt: (v, r) => (r.bhOnly || !Number.isFinite(v) ? '—' : de(v, 1)), title: t('Mittlere Kalendertage von Signal- bis Ausführungstag, nur über aufgeschobene ausgeführte Swaps') },
+    { key: 'goldOz', label: t('End-\nGold-oz'), fmt: (v) => de(v, 4) }, { key: 'sharpe', label: t('Sharpe\n(neu)'), fmt: (v) => de(v, 2), title: t('Tagesrenditen, rf = 0, annualisiert mit √252') },
     ...(rows.some(([, S]) => S.metrics?.taxMode === 'kest') ? [
-      { key: 'taxPaid', label: `Steuer gezahlt\n${cur}`, fmt: (v, r) => (r.bhOnly ? '—' : money(v)), title: 'Summe der auf Swaps gezahlten Steuer (aus dem Erlös). Endwert und CAGR links sind bereits nach dieser Steuer.' },
-      { key: 'lossCarry', label: `Verlust-\nvortrag ${cur}`, fmt: (v, r) => (r.bhOnly ? '—' : money(v)), title: 'Verlustvortrag am Ende (vor fiktiver Liquidation)' },
-      { key: 'liqTax', label: `Liq.-Steuer\n${cur}`, fmt: (v, r) => (r.bhOnly ? '—' : r.liqTaxFree ? 'frei (§23)' : money(v)), title: 'Fiktive Steuer, wenn die Endposition am letzten Tag verkauft würde (unrealisierter Gewinn, nach Verlustvortrag)' },
-      { key: 'endValueAfterLiq', label: `Endwert n.\nLiq. ${cur}`, fmt: (v, r) => (r.bhOnly ? '—' : money(v)) },
-      { key: 'cagrAfterLiq', label: 'CAGR n.\nLiq.', fmt: (v, r) => (r.bhOnly ? '—' : pc(v)) },
+      { key: 'taxPaid', label: `${t('Steuer gezahlt')}\n${cur}`, fmt: (v, r) => (r.bhOnly ? '—' : money(v)), title: t('Summe der auf Swaps gezahlten Steuer (aus dem Erlös). Endwert und CAGR links sind bereits nach dieser Steuer.') },
+      { key: 'lossCarry', label: `${t('Verlust-\nvortrag')} ${cur}`, fmt: (v, r) => (r.bhOnly ? '—' : money(v)), title: t('Verlustvortrag am Ende (vor fiktiver Liquidation)') },
+      { key: 'liqTax', label: `${t('Liq.-Steuer')}\n${cur}`, fmt: (v, r) => (r.bhOnly ? '—' : r.liqTaxFree ? t('frei (§23)') : money(v)), title: t('Fiktive Steuer, wenn die Endposition am letzten Tag verkauft würde (unrealisierter Gewinn, nach Verlustvortrag)') },
+      { key: 'endValueAfterLiq', label: `${t('Endwert n.\nLiq.')} ${cur}`, fmt: (v, r) => (r.bhOnly ? '—' : money(v)) },
+      { key: 'cagrAfterLiq', label: t('CAGR n.\nLiq.'), fmt: (v, r) => (r.bhOnly ? '—' : pc(v)) },
     ] : []),
   ]);
 }
@@ -906,8 +906,8 @@ function metricsTable(rows, cur, withParams = false) {
 /** Erläuterung der Steuer-Einstellung eines Laufs (keine Steuerberatung). */
 function taxNote(tx) {
   const rate = (x) => `${de(x * 100, 3)} %`;
-  const p23 = tx.p23 ? ` §23 aktiv (Paar mit Lieferanspruch): Gewinne ab „steuerfrei ab“ (Anschaffung + 1 Jahr + 1 Tag) steuerfrei, davor ${rate(tx.p23Rate)} (eigentlich persönlicher Satz).` : ' Abgeltungsteuer auf jeden Swap-Gewinn (§23-Frist nicht angewandt).';
-  return `Keine Steuerberatung. Steuer: ${rate(tx.rate)} (25 % + 5,5 % Soli, ohne Kirchensteuer)${tx.allowance ? `, Pauschbetrag ${de(tx.allowance, 0)} je Jahr` : ''}.${p23} Swap = Verkauf + Neukauf; Steuer aus dem Erlös, Verluste in einen vereinfachten Verlusttopf. Liquidationssteuer separat (fiktiver Verkauf am Ende). Währungseffekte ignoriert: Gewinn in Paarwährung, nicht in EUR.`;
+  const p23 = tx.p23 ? ` ${t('§23 aktiv (Paar mit Lieferanspruch): Gewinne ab „steuerfrei ab“ (Anschaffung + 1 Jahr + 1 Tag) steuerfrei, davor {rate} (eigentlich persönlicher Satz).', { rate: rate(tx.p23Rate) })}` : ` ${t('Abgeltungsteuer auf jeden Swap-Gewinn (§23-Frist nicht angewandt).')}`;
+  return `${t('Keine Steuerberatung. Steuer: {rate} (25 % + 5,5 % Soli, ohne Kirchensteuer)', { rate: rate(tx.rate) })}${tx.allowance ? `, ${t('Pauschbetrag {n} je Jahr', { n: de(tx.allowance, 0) })}` : ''}.${p23} ${t('Swap = Verkauf + Neukauf; Steuer aus dem Erlös, Verluste in einen vereinfachten Verlusttopf. Liquidationssteuer separat (fiktiver Verkauf am Ende). Währungseffekte ignoriert: Gewinn in Paarwährung, nicht in EUR.')}`;
 }
 
 export default [
