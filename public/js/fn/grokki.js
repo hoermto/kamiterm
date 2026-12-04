@@ -339,9 +339,9 @@ const WEEKLY_LOG_COLS=[
 function diagnostics(ctx,d) {
   if(d.coverage) ctx.el.append(kv(Object.entries(d.coverage).map(([k,v])=>[k,String(v)])));
   if(d.warning) ctx.el.append(note(d.warning));
-  if(d.excluded?.length) ctx.el.append(note('Excluded after option filters: '+d.excluded.map(e=>e.ticker).join(', ')));
-  if(d.errors?.length) ctx.el.append(html(`<details><summary>${d.errors.length} unavailable / skipped symbols</summary><pre style="white-space:pre-wrap">${esc(d.errors.map(e=>`${e.ticker}: ${e.error}`).join('\n'))}</pre></details>`));
-  if(!d.rows?.length) ctx.el.append(note('No qualifying rows available. Check coverage / errors; empty data is not a zero signal.'));
+  if(d.excluded?.length) ctx.el.append(note(t('Excluded after option filters: ')+d.excluded.map(e=>e.ticker).join(', ')));
+  if(d.errors?.length) ctx.el.append(html(`<details><summary>${esc(t('{n} unavailable / skipped symbols',{n:d.errors.length}))}</summary><pre style="white-space:pre-wrap">${esc(d.errors.map(e=>`${e.ticker}: ${e.error}`).join('\n'))}</pre></details>`));
+  if(!d.rows?.length) ctx.el.append(note(t('No qualifying rows available. Check coverage / errors; empty data is not a zero signal.')));
   ctx.setSource(d.source);
 }
 function fields(ctx, values, buildCommand) {
@@ -350,7 +350,7 @@ function fields(ctx, values, buildCommand) {
     const label=document.createElement('label');label.textContent=`${name} `;
     const input=document.createElement('input');input.name=name;input.value=value;input.style.width='65px';input.type='number';label.append(input);form.append(label);
   }
-  const button=document.createElement('button');button.type='submit';button.textContent='Run';form.append(button);
+  const button=document.createElement('button');button.type='submit';button.textContent=t('Run');form.append(button);
   form.onsubmit=e=>{e.preventDefault();ctx.go(buildCommand(Object.fromEntries(new FormData(form))));};ctx.el.append(form);
 }
 
@@ -1193,13 +1193,13 @@ async function rrg(ctx) {
   const season=(q.season||q.quadrant||ctx.args.find(a=>names.includes(a))||saved.season||'ALL').toUpperCase();
   saveToolSettings('RRG',{sector,season});
   const symbols=ctx.args.filter(a=>!a.includes('=') && a!==sector && !names.includes(a)).join(',');
-  ctx.el.replaceChildren(note('Loading sector / stock rotation against SPX…'));
+  ctx.el.replaceChildren(note(t('Loading sector / stock rotation against SPX…')));
   const d=await api.fn('rrg',{sector,season,symbols});if(!ctx.live())return;
   const cmd=(s,f)=>`RRG ${symbols||s} ${f}`;
-  ctx.el.replaceChildren(sect(`RRG · ${d.mode||'unavailable'} · benchmark SPX`));
+  ctx.el.replaceChildren(sect(`RRG · ${d.mode||t('unavailable')} · ${t('benchmark')} SPX`));
   ctx.el.append(tabs(['ALL','LEADING','WEAKENING','LAGGING','IMPROVING'],season.toUpperCase(),f=>ctx.go(cmd(sector,f))));
-  const select=document.createElement('select');select.innerHTML='<option value="">Sector overview</option>'+(d.sectors||[]).map(s=>`<option value="${esc(s.ticker)}">${esc(s.ticker+' · '+s.name)}</option>`).join('');select.value=sector;select.onchange=()=>ctx.go(`RRG ${select.value} ${season}`);ctx.el.append(select);
-  ctx.el.append(note('Click a sector row to drill into representative stocks. Filter applies to sectors or stocks. Specific tickers: RRG AAPL MSFT IMPROVING.'),scatter(d.rows||[]),table(d.rows||[],[col('ticker','Ticker / sector'),maCol,{...col('name','Name'),short:22},col('ratio','RS-Ratio',fmt),col('momentum','RS-Momentum',fmt),qCol('quadrant','Quadrant',Q_TIP),col('season','Season'),col('time','As of')],{onRow:r=>ctx.go(d.mode==='sector ETF proxies'?`RRG ${r.ticker} ${season}`:`${r.ticker} GP`)}),note(d.formula||''));
+  const select=document.createElement('select');select.innerHTML=`<option value="">${esc(t('Sector overview'))}</option>`+(d.sectors||[]).map(s=>`<option value="${esc(s.ticker)}">${esc(s.ticker+' · '+s.name)}</option>`).join('');select.value=sector;select.onchange=()=>ctx.go(`RRG ${select.value} ${season}`);ctx.el.append(select);
+  ctx.el.append(note(t('Click a sector row to drill into representative stocks. Filter applies to sectors or stocks. Specific tickers: RRG AAPL MSFT IMPROVING.')),scatter(d.rows||[]),table(d.rows||[],[col('ticker',t('Ticker / sector')),maCol,{...col('name',t('Name')),short:22},col('ratio','RS-Ratio',fmt),col('momentum','RS-Momentum',fmt),qCol('quadrant',t('Quadrant'),qTip()),col('season',t('Season')),col('time',t('As of'))],{onRow:r=>ctx.go(d.mode==='sector ETF proxies'?`RRG ${r.ticker} ${season}`:`${r.ticker} GP`)}),note(d.formula||''));
   diagnostics(ctx,d);
 }
 async function mput(ctx) {
@@ -1207,25 +1207,25 @@ async function mput(ctx) {
   const saved=await loadToolSettings('MPUT',{universe:'SPX',season:'W2S',ivrMax:30,otm:15});
   const universe=ctx.args.includes('NDX')?'NDX':(ctx.args.includes('SPX')?'SPX':(saved.universe||'SPX'));
   const season=(q.season||ctx.args.find(a=>['W2S','SPRING','OFF'].includes(String(a).toUpperCase()))||saved.season||'W2S').toUpperCase();
-  ctx.el.replaceChildren(note('Scanne Kursböden, RRG-Saison und 6–12M-Puts (bis ~75 Sekunden)…'));
+  ctx.el.replaceChildren(note(t('Scanne Kursböden, RRG-Saison und 6–12M-Puts (bis ~75 Sekunden)…')));
   const d=await api.fn('mput',{universe,ivrMax:q.ivrmax??saved.ivrMax??30,otm:q.otm??saved.otm??15,season,maxLoss:q.maxloss??saved.maxLoss??'',maxLossPct:q.maxlosspct??saved.maxLossPct??''});if(!ctx.live())return;
   const build=(u,v)=>`MPUT ${u} IVRMAX=${v.ivrMax} OTM=${v.otm} SEASON=${season}`+(v.maxLoss!==''&&v.maxLoss!=null?` MAXLOSS=${v.maxLoss}`:'')+(v.maxLossPct!==''&&v.maxLossPct!=null?` MAXLOSSPCT=${v.maxLossPct}`:'');
   const cur={ivrMax:d.ivrMax,otm:d.otm,maxLoss:d.maxLoss??'',maxLossPct:d.maxLossPct??''};
-  ctx.el.replaceChildren(sect(`Married Put · ${d.universeLabel} · Saison ${d.season}`));
+  ctx.el.replaceChildren(sect(`Married Put · ${d.universeLabel} · ${t('Saison')} ${d.season}`));
   ctx.el.append(tabs(['SPX','NDX'],universe,u=>ctx.go(build(u,cur))));
   saveToolSettings('MPUT',{universe,season,ivrMax:cur.ivrMax,otm:cur.otm,maxLoss:cur.maxLoss,maxLossPct:cur.maxLossPct});
   fields(ctx,cur,v=>build(universe,v));
   const ok=v=>v?'✓':'✗';
-  ctx.el.append(note(d.heuristic),table(d.rows,[col('ticker','Ticker'),maCol,col('price','Aktie',px),
-   col('avgDollar','Liquid: Ø $-Vol',big),col('drawdown','Gefallen % v. Hoch',pct),col('rebound','Boden: Rebound %',pct),col('bottomAge','Tief vor (Tg)',fmt0),
-   col('rrgSeason','RRG Saison'),col('rrgTrail','RRG Pfad (8W)'),col('rsRatio','RS-Ratio',fmt),col('rsMomentum','RS-Mom',fmt),col('weeksSinceWinter','Wo. seit Winter',fmt0),
-   col('ivrProxy','IVR PROXY',v=>fmt(v,1)),col('expiry','LP Verfall'),col('dte','DTE',fmt0),col('strike','LP Strike',px),col('otm','OTM %',pct),col('iv','IV %',pct),
-   col('ask','Put Ask/sh',px),col('theta','Theta $/Tag',v=>fmt(v,4)),col('thetaPctPerDay','Theta %/Tag',v=>fmt(v,3)),col('oi','OI',big),
-   col('divExpected','Div. bis Verfall /sh',px),col('divCount','# Div',fmt0),col('breakEven','Breakeven',px),
-   col('maxLoss','Max Risiko $/sh',px),col('maxLoss100','Max Risiko /100',px),col('maxLossPct','Max Risiko %',pct),
-   col('asOf','Quote-Zeit',v=>v?new Date(v).toLocaleString(dateLocale(),{timeZone:'Europe/Berlin'})+' Europe/Berlin':'—')],{onRow:r=>ctx.go(`OMON ${r.ticker} ${r.expiry}`)}));
-  ctx.el.append(note('Max Risiko/Aktie = Aktienkurs + Put-Ask − LP-Strike − erwartete Dividenden bis Verfall. Dividenden projiziert (letzte Dividende im Median-Rhythmus), nicht garantiert.'));
-  if(d.excluded?.length) ctx.el.append(html(`<details><summary>${d.excluded.length} ausgeschlossen (Gründe)</summary><pre style="white-space:pre-wrap">${esc(d.excluded.map(e=>`${e.ticker}: ${e.reason}`).join('\n'))}</pre></details>`));
+  ctx.el.append(note(d.heuristic),table(d.rows,[col('ticker','Ticker'),maCol,col('price',t('Aktie'),px),
+   col('avgDollar',t('Liquid: Ø $-Vol'),big),col('drawdown',t('Gefallen % v. Hoch'),pct),col('rebound',t('Boden: Rebound %'),pct),col('bottomAge',t('Tief vor (Tg)'),fmt0),
+   col('rrgSeason',t('RRG Saison')),col('rrgTrail',t('RRG Pfad (8W)')),col('rsRatio','RS-Ratio',fmt),col('rsMomentum','RS-Mom',fmt),col('weeksSinceWinter',t('Wo. seit Winter'),fmt0),
+   col('ivrProxy','IVR PROXY',v=>fmt(v,1)),col('expiry',t('LP Verfall')),col('dte','DTE',fmt0),col('strike','LP Strike',px),col('otm','OTM %',pct),col('iv','IV %',pct),
+   col('ask','Put Ask/sh',px),col('theta',t('Theta $/Tag'),v=>fmt(v,4)),col('thetaPctPerDay',t('Theta %/Tag'),v=>fmt(v,3)),col('oi','OI',big),
+   col('divExpected',t('Div. bis Verfall /sh'),px),col('divCount','# Div',fmt0),col('breakEven','Breakeven',px),
+   col('maxLoss',t('Max Risiko $/sh'),px),col('maxLoss100',t('Max Risiko /100'),px),col('maxLossPct',t('Max Risiko %'),pct),
+   col('asOf',t('Quote-Zeit'),v=>v?new Date(v).toLocaleString(dateLocale(),{timeZone:'Europe/Berlin'})+' Europe/Berlin':'—')],{onRow:r=>ctx.go(`OMON ${r.ticker} ${r.expiry}`)}));
+  ctx.el.append(note(t('Max Risiko/Aktie = Aktienkurs + Put-Ask − LP-Strike − erwartete Dividenden bis Verfall. Dividenden projiziert (letzte Dividende im Median-Rhythmus), nicht garantiert.')));
+  if(d.excluded?.length) ctx.el.append(html(`<details><summary>${esc(t('{n} ausgeschlossen (Gründe)',{n:d.excluded.length}))}</summary><pre style="white-space:pre-wrap">${esc(d.excluded.map(e=>`${e.ticker}: ${e.reason}`).join('\n'))}</pre></details>`));
   diagnostics(ctx,{...d,excluded:[]});
 }
 
@@ -1234,7 +1234,7 @@ async function rslbt(ctx) {
   const argsU=ctx.args.map(a=>String(a).toUpperCase());
   if(argsU.includes('RESET')||argsU.includes('ZURÜCKSETZEN')||argsU.includes('ZURUECKSETZEN')){
     await resetToolSettings('RSL26');
-    ctx.el.replaceChildren(note('RSL-BT-Einstellungen zurückgesetzt. Profile bleiben erhalten.'));
+    ctx.el.replaceChildren(note(t('RSL-BT-Einstellungen zurückgesetzt. Profile bleiben erhalten.')));
     ctx.go('RSLBT SPX');
     return;
   }
@@ -1279,7 +1279,7 @@ async function rslbt(ctx) {
     const modes=d?.rrgExitModes||['OFF','DIRECT','DIRECT+RSL','CONFIRM','RANK'];
     const src=d||cur;
     const titleU=d?.universeLabel||labels[universe]||universe;
-    ctx.el.append(sect(`Levy RSL26 · Backtest · ${titleU} · Rangliste ${rankingVal(src.ranking||cur.ranking)} · RRGEXIT=${src.rrgExit||cur.rrgExit} · N=${src.n||cur.n}`));
+    ctx.el.append(sect(`Levy RSL26 · Backtest · ${titleU} · ${t('Rangliste')} ${rankingVal(src.ranking||cur.ranking)} · RRGEXIT=${src.rrgExit||cur.rrgExit} · N=${src.n||cur.n}`));
     ctx.el.append(uniTabs(universe,u=>ctx.go(`RSLBT ${u}`)));
     mountProfileBar(ctx.el,{current:{...cur,universe},profiles,onChange:({type,profile})=>{
       if(type==='load'&&profile){
@@ -1288,17 +1288,17 @@ async function rslbt(ctx) {
       }
     }});
     const form=html('<form style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0"></form>');
-    const fieldLabels={years:'Years',n:'Top-N',rankTop:'RANKTOP',start:'Start €',fee:'Gebühr pro Trade',confirmWeeks:'confirmWeeks'};
+    const fieldLabels={years:t('Jahre'),n:'Top-N',rankTop:'RANKTOP',start:t('Start €'),fee:t('Gebühr pro Trade'),confirmWeeks:'confirmWeeks'};
     const vals={years:src.years??cur.years,n:src.n??cur.n,rankTop:src.rankTop??cur.rankTop,start:src.startCapital??cur.start,fee:src.fee??cur.fee,confirmWeeks:src.confirmWeeks??cur.confirmWeeks};
     for(const [name,value] of Object.entries(vals)) {
       const label=document.createElement('label');label.textContent=`${fieldLabels[name]||name} `;
       const input=document.createElement('input');input.name=name;input.value=value;input.style.width=name==='start'?'90px':'65px';input.type='number';
-      if(name==='n'){input.min='1';input.max='500';input.title='Anzahl Positionen (Top-N)';}
-      if(name==='rankTop'){input.min='0';input.max='500';input.title='Rank-Schutz-Band (0=aus).';}
-      if(name==='start'){input.min='100';input.step='100';input.title='Backtest-Startkapital (Default 10000)';}
-      if(name==='fee'){input.min='0';input.step='0.01';input.style.width='70px';input.title='Absolute Gebühr je BUY und SELL in $ (Default 1)';}
-      if(name==='confirmWeeks'){input.min='1';input.max='8';input.title='Nur CONFIRM: Bestätigungswochen innerhalb Rank-Schutz';}
-      if(name==='years'){input.min='1';input.max='15';input.title='Backtest-Horizont in Jahren';}
+      if(name==='n'){input.min='1';input.max='500';input.title=t('Anzahl Positionen (Top-N)');}
+      if(name==='rankTop'){input.min='0';input.max='500';input.title=t('Rank-Schutz-Band (0=aus).');}
+      if(name==='start'){input.min='100';input.step='100';input.title=t('Backtest-Startkapital (Default 10000)');}
+      if(name==='fee'){input.min='0';input.step='0.01';input.style.width='70px';input.title=t('Absolute Gebühr je BUY und SELL in $ (Default 1)');}
+      if(name==='confirmWeeks'){input.min='1';input.max='8';input.title=t('Nur CONFIRM: Bestätigungswochen innerhalb Rank-Schutz');}
+      if(name==='years'){input.min='1';input.max='15';input.title=t('Backtest-Horizont in Jahren');}
       label.append(input);form.append(label);
     }
     const exitLabel=document.createElement('label');exitLabel.textContent='RRGEXIT ';
@@ -1308,11 +1308,11 @@ async function rslbt(ctx) {
     }
     exitLabel.append(exitSel);form.append(exitLabel);
     const hideLab=document.createElement('label');hideLab.style.marginLeft='4px';
-    hideLab.title='Wirkt nur im Scanner (live): Für den Backtest gibt es keine historischen M&A-Daten, er kauft wie bisher alle Ränge. Die Einstellung wird mit Profil und Universum gespeichert.';
-    hideLab.innerHTML=`<input name="maSkip" type="checkbox" value="1"${cur.maSkip?' checked':''}> M&A ignorieren (nur Scanner)`;
+    hideLab.title=t('Wirkt nur im Scanner (live): Für den Backtest gibt es keine historischen M&A-Daten, er kauft wie bisher alle Ränge. Die Einstellung wird mit Profil und Universum gespeichert.');
+    hideLab.innerHTML=`<input name="maSkip" type="checkbox" value="1"${cur.maSkip?' checked':''}> ${esc(t('M&A ignorieren (nur Scanner)'))}`;
     form.append(hideLab);
     const fracLab=document.createElement('label');fracLab.style.marginLeft='4px';
-    fracLab.innerHTML=`<input name="fractional" type="checkbox" value="1"${cur.fractional?' checked':''}> Bruchstücke erlauben`;
+    fracLab.innerHTML=`<input name="fractional" type="checkbox" value="1"${cur.fractional?' checked':''}> ${esc(t('Bruchstücke erlauben'))}`;
     form.append(fracLab);
     const rsLab=document.createElement('label');rsLab.style.marginLeft='4px';
     rsLab.innerHTML=`<input name="rsExit" type="checkbox" value="1"${cur.rsExit?' checked':''}> RSEXIT (RSL&lt;Bench)`;
@@ -1321,23 +1321,23 @@ async function rslbt(ctx) {
     rankingInput(form, {ranking:src.ranking??cur.ranking});
     const sizeLab=document.createElement('label');sizeLab.textContent=' Budget ';
     const sizeSel=document.createElement('select');sizeSel.name='size';
-    for(const [val,lab] of [['EQUITY','Kapital=Equity/n'],['START','Kapital=Start/n']]){
+    for(const [val,lab] of [['EQUITY',t('Kapital=Equity/n')],['START',t('Kapital=Start/n')]]){
       const o=document.createElement('option');o.value=val;o.textContent=lab;if(val===(cur.size||'EQUITY'))o.selected=true;sizeSel.append(o);
     }
     sizeLab.append(sizeSel);form.append(sizeLab);
     const wfWrap=html('<span style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap"></span>');
-    const winLab=document.createElement('label');winLab.textContent='WF-Fenster ';
+    const winLab=document.createElement('label');winLab.textContent=t('WF-Fenster ');
     const winSel=document.createElement('select');winSel.name='wfWindow';
-    for(const [val,lab] of [['expanding','expanding'],['rolling','rolling N-Jahre']]){
+    for(const [val,lab] of [['expanding','expanding'],['rolling',t('rolling N-Jahre')]]){
       const o=document.createElement('option');o.value=val;o.textContent=lab;if(val===(cur.wfWindow||'expanding'))o.selected=true;winSel.append(o);
     }
     winLab.append(winSel);wfWrap.append(winLab);
-    const rollLab=document.createElement('label');rollLab.textContent='Roll-Jahre ';
+    const rollLab=document.createElement('label');rollLab.textContent=t('Roll-Jahre ');
     const rollIn=document.createElement('input');rollIn.name='wfRollYears';rollIn.type='number';rollIn.min='1';rollIn.max='10';rollIn.value=cur.wfRollYears??2;rollIn.style.width='50px';
     rollLab.append(rollIn);wfWrap.append(rollLab);
     const perLab=document.createElement('label');perLab.textContent='Retune ';
     const perSel=document.createElement('select');perSel.name='wfPeriod';
-    for(const [val,lab] of [['yearly','jährlich'],['semiannual','halbjährlich'],['quarterly','vierteljährlich']]){
+    for(const [val,lab] of [['yearly',t('jährlich')],['semiannual',t('halbjährlich')],['quarterly',t('vierteljährlich')]]){
       const o=document.createElement('option');o.value=val;o.textContent=lab;if(val===(cur.wfPeriod||'yearly'))o.selected=true;perSel.append(o);
     }
     perLab.append(perSel);wfWrap.append(perLab);
@@ -1347,16 +1347,16 @@ async function rslbt(ctx) {
       const o=document.createElement('option');o.value=val;o.textContent=val;if(val===(cur.wfGrid||'coarse'))o.selected=true;gridSel.append(o);
     }
     gridLab.append(gridSel);wfWrap.append(gridLab);
-    const trLab=document.createElement('label');trLab.textContent='Übergang ';
+    const trLab=document.createElement('label');trLab.textContent=t('Übergang ');
     const trSel=document.createElement('select');trSel.name='wfTransition';
-    for(const [val,lab] of [['carry','Carry (Holdings)'],['reset','Reset (Cash)']]){
+    for(const [val,lab] of [['carry',t('Carry (Holdings)')],['reset',t('Reset (Cash)')]]){
       const o=document.createElement('option');o.value=val;o.textContent=lab;if(val===(cur.wfTransition||'carry'))o.selected=true;trSel.append(o);
     }
     trLab.append(trSel);wfWrap.append(trLab);
-    const ttLab=document.createElement('label');ttLab.title='Walk-Forward: TRAIL 0 und 20 % als zusätzliche Grid-Dimension mittunen. Aus = fester TRAIL/Sperre aus dem Formular in jedem Tune- und Handelslauf.';
-    ttLab.innerHTML=`<input name="wfTuneTrail" type="checkbox" value="1"${rslFlag(cur.wfTuneTrail??0)?' checked':''}> TRAIL mittunen (0/20)`;wfWrap.append(ttLab);
-    const trkLab=document.createElement('label');trkLab.title='Walk-Forward: Rangliste RSL26/RSL39/MOM52_4 als Grid-Dimension mittunen. Aus = feste Rangliste aus dem Formular.';
-    trkLab.innerHTML=`<input name="wfTuneRanking" type="checkbox" value="1"${rslFlag(cur.wfTuneRanking??0)?' checked':''}> Rangliste mittunen`;wfWrap.append(trkLab);
+    const ttLab=document.createElement('label');ttLab.title=t('Walk-Forward: TRAIL 0 und 20 % als zusätzliche Grid-Dimension mittunen. Aus = fester TRAIL/Sperre aus dem Formular in jedem Tune- und Handelslauf.');
+    ttLab.innerHTML=`<input name="wfTuneTrail" type="checkbox" value="1"${rslFlag(cur.wfTuneTrail??0)?' checked':''}> ${esc(t('TRAIL mittunen (0/20)'))}`;wfWrap.append(ttLab);
+    const trkLab=document.createElement('label');trkLab.title=t('Walk-Forward: Rangliste RSL26/RSL39/MOM52_4 als Grid-Dimension mittunen. Aus = feste Rangliste aus dem Formular.');
+    trkLab.innerHTML=`<input name="wfTuneRanking" type="checkbox" value="1"${rslFlag(cur.wfTuneRanking??0)?' checked':''}> ${esc(t('Rangliste mittunen'))}`;wfWrap.append(trkLab);
     form.append(wfWrap);
     const readForm=()=>{
       const fd=Object.fromEntries(new FormData(form));
@@ -1372,21 +1372,21 @@ async function rslbt(ctx) {
       };
     };
     const persist=(next)=>saveToolSettings('RSL26',{universe, years:next.years, n:next.n, rrgExit:next.rrgExit, rankTop:next.rankTop, start:next.start, size:next.size, fractional:next.fractional?1:0, fee:next.fee, confirmWeeks:next.confirmWeeks, rsExit:next.rsExit?1:0, trail:next.trail, trailLock:next.trailLock, ranking:next.ranking, maSkip:next.maSkip?1:0, paramMode:'FEST', wfWindow:next.wfWindow, wfRollYears:next.wfRollYears, wfPeriod:next.wfPeriod, wfGrid:next.wfGrid, wfTransition:next.wfTransition, wfTuneTrail:next.wfTuneTrail?1:0, wfTuneRanking:next.wfTuneRanking?1:0, topX:topXVal(next.topX??cur.topX), byUniverse:byUniversePatch(savedGlobal,universe,next)});
-    const runBtn=document.createElement('button');runBtn.type='submit';runBtn.textContent='Backtest starten';runBtn.title='Startet den Backtest mit den Einstellungen oben';form.append(runBtn);
-    const tuneBtn=document.createElement('button');tuneBtn.type='button';tuneBtn.textContent='Parameter neu bestimmen';
-    tuneBtn.title='Startet einen Walk-Forward-Backtest. Die Formularansicht bleibt stehen.';
+    const runBtn=document.createElement('button');runBtn.type='submit';runBtn.textContent=t('Backtest starten');runBtn.title=t('Startet den Backtest mit den Einstellungen oben');form.append(runBtn);
+    const tuneBtn=document.createElement('button');tuneBtn.type='button';tuneBtn.textContent=t('Parameter neu bestimmen');
+    tuneBtn.title=t('Startet einen Walk-Forward-Backtest. Die Formularansicht bleibt stehen.');
     form.append(tuneBtn);
-    const scanBtn=document.createElement('button');scanBtn.type='button';scanBtn.textContent='Im Scanner verwenden';
-    scanBtn.title='Übernimmt Liste, Top-N und Exit-Strategie in den RSL-Scanner';
+    const scanBtn=document.createElement('button');scanBtn.type='button';scanBtn.textContent=t('Im Scanner verwenden');
+    scanBtn.title=t('Übernimmt Liste, Top-N und Exit-Strategie in den RSL-Scanner');
     scanBtn.onclick=()=>{const next=readForm();persist(next);ctx.go(buildRslScan(universe,next));};
     form.append(scanBtn);
-    const resetBtn=document.createElement('button');resetBtn.type='button';resetBtn.textContent='Zurücksetzen';
-    resetBtn.title='Einstellungen zurücksetzen (Profile bleiben)';
+    const resetBtn=document.createElement('button');resetBtn.type='button';resetBtn.textContent=t('Zurücksetzen');
+    resetBtn.title=t('Einstellungen zurücksetzen (Profile bleiben)');
     resetBtn.onclick=()=>ctx.go('RSLBT RESET');form.append(resetBtn);
     form.onsubmit=e=>{e.preventDefault();const next=readForm();persist(next);ctx.go(buildRslBt(universe,next,'RUN'));};
     ctx.el.append(form);
     if(d?.rules) ctx.el.append(exitInfoPanel(d.rules));
-    ctx.el.append(note('Der Backtest läuft nur auf Knopfdruck. Fertige Parameter als Profil speichern und im Scanner laden, oder direkt „Im Scanner verwenden“.'));
+    ctx.el.append(note(t('Der Backtest läuft nur auf Knopfdruck. Fertige Parameter als Profil speichern und im Scanner laden, oder direkt „Im Scanner verwenden“.')));
     return {form, readForm, persist, tuneBtn};
   };
 
@@ -1397,7 +1397,7 @@ async function rslbt(ctx) {
     return;
   }
 
-  ctx.el.replaceChildren(note('Berechne Backtest (kann bis ~45 Sekunden dauern)…'));
+  ctx.el.replaceChildren(note(t('Berechne Backtest (kann bis ~45 Sekunden dauern)…')));
   const params={
     universe, years:cur.years, n:cur.n, backtest:1, rrgExit:cur.rrgExit, rankTop:cur.rankTop,
     maSkip:cur.maSkip?1:0, start:cur.start, fractional:cur.fractional?1:0, size:cur.size,
@@ -1431,7 +1431,7 @@ async function rslbt(ctx) {
         if(!ctx.live())return;
         if(done.status==='done'){
           box.update?.(done);
-          const apply=document.createElement('button');apply.type='button';apply.textContent='Ergebnis anzeigen';
+          const apply=document.createElement('button');apply.type='button';apply.textContent=t('Ergebnis anzeigen');
           apply.onclick=()=>ctx.go(buildRslBt(universe,{...cur,jobId:done.id,paramMode:'WALKFORWARD'},'RUN'));
           wfHost.append(apply);
         }
@@ -1462,7 +1462,7 @@ async function rslbt(ctx) {
       });
       showWfJob(r.job||r);
     }catch(e){
-      alert(`Walk-Forward konnte nicht starten: ${e.message}`);
+      alert(t('Walk-Forward konnte nicht starten: {msg}',{msg:e.message}));
     }finally{
       if(ctx.live()) ui.tuneBtn.disabled=false;
     }

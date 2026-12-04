@@ -5,6 +5,7 @@ Alle nennenswerten Änderungen am Terminal. Versionsnummer: nur in `package.json
 ## [1.9.1] – in Arbeit
 
 ### Neue Funktionen
+- **Sprache: RSLBT, MPUT und RRG zweisprachig** (Formular, Walk-Forward, Ergebnis, Married-Put-Tabelle, Sektorrotation).
 - **DES › Kurschart:** unter dem Profil der GP-Chart als eigener Abschnitt (gleicher Baustein: Zeiträume, Kerzen/Linie, Studien, LIVE, Wasserzeichen; Standard 1Y).
 - **SETTINGS in der App-Leiste:** zählt wie jede andere App (Auto-Rangfolge nach Nutzung, in der eigenen Leiste wählbar); der ⚙-Knopf bleibt zusätzlich.
 - **Sprache: RSL26 zweisprachig:** Scanner, Formular, Profile, Holdings mit Summen, geschlossene Positionen, P&L, Equity, Rangliste mit Kauf-Slots, M&A-Liste sowie Formel, Empfehlung und Exit-Regeln vom Server. Zahlen im Format der Sprache (statt fest deutsch). Deutsch geschriebene Texte bleiben im Code und bekommen ihr Englisch in `public/i18n/en/` (Gegenstück zu `de/`); der Vollständigkeitstest prüft beide Richtungen.
