@@ -344,3 +344,21 @@ test('RSL-Meldung je Universum: Verkauf mit Schluss und P&L, Kauf mit Stück und
   assert.match(noDep, /PTC \(Rang 3\) · Kurs 180,00 USD/);
   assert.match(noDep, /Einlage SPX in RSL26 › Holdings eintragen/);
 });
+
+test('GSW: Schwelle erreicht wird gemeldet, auch ohne Holdings; einmal je Schluss; verpasste Tage zählen', () => {
+  const levels = { U1: 2.4, L1: 2.2, S: 2.6, L2: 2.3 };
+  const names = { U1: 'Einstieg Silber', L1: 'Ausstieg normal', S: 'Spike scharf', L2: 'Spike-Exit' };
+  const rule = (asOf, sig, prevSig, x = {}) => ({ asOf, sig, prevSig, levels, names, pos: 'gold', spike: false, due: null, book: 'none', ...x });
+  const snap = (r) => ({ asOf: null, dueSince: null, lots: {}, swaps: {}, rule: r });
+  const up = sa.gswDiff(snap(rule('2026-12-03', 2.38, 2.35)), snap(rule('2026-12-04', 2.41, 2.38, { due: 'silver', dueRule: 'sig 2.41 > U1 2.4' })));
+  assert.deepEqual(up.map((e) => e.key), ['gsw:level:U1:up:2026-12-04']);
+  assert.match(up[0].title, /Schwelle U1 erreicht \(Einstieg Silber\)/);
+  assert.match(up[0].text, /sig 2,41 über U1 2,4 .*Swap zu Silber fällig.*Buch leer/);
+  assert.equal(sa.gswDiff(snap(rule('2026-12-04', 2.41, 2.38)), snap(rule('2026-12-04', 2.41, 2.38))).length, 0, 'gleicher Schluss: nichts');
+  // drei Tage nicht geprüft: Kreuzung zwischen letztem Stand und heute zählt, auch wenn der Vortag schon darüber lag
+  const gap = sa.gswDiff(snap(rule('2026-11-28', 2.25, 2.2)), snap(rule('2026-12-04', 2.18, 2.19, { book: 'gold' })));
+  assert.deepEqual(gap.map((e) => e.key), ['gsw:level:L1:down:2026-12-04']);
+  assert.match(gap[0].text, /Regel liegt in Gold, kein Swap\. Buch in Gold\./);
+  // Erstlauf (kein Stand): Vergleich mit dem Schluss davor
+  assert.deepEqual(sa.gswDiff({ lots: {}, swaps: {} }, snap(rule('2026-12-04', 2.65, 2.55, { pos: 'silver' }))).map((e) => e.key), ['gsw:level:S:up:2026-12-04']);
+});
