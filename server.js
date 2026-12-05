@@ -505,9 +505,9 @@ export const APP_VERSION = ${JSON.stringify(VERSION)};
     }
     if (p === "/api/notify/test" && req.method === "POST") {
       const { channel } = await readBody(req);
-      const text = `Testnachricht vom Amber Terminal (${os.hostname()}, ${new Date().toLocaleString("de-DE")}).`;
+      const text = notify.testText(os.hostname());
       try {
-        if (channel === "mail") return send(res, 200, { ok: true, ...(await notify.sendMail("Amber Terminal · Test", text)) });
+        if (channel === "mail") return send(res, 200, { ok: true, ...(await notify.sendMail(`${notify.appName()} · Test`, text)) });
         if (channel === "telegram") return send(res, 200, { ok: true, ...(await notify.sendTelegram(text)) });
       } catch (e) { throw httpError(502, e.message); }
       throw httpError(400, 'channel: "mail" oder "telegram"');
@@ -520,8 +520,8 @@ export const APP_VERSION = ${JSON.stringify(VERSION)};
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          text: "Amber Terminal test alert",
-          content: "Amber Terminal test alert",
+          text: `${notify.appName()} test alert`,
+          content: `${notify.appName()} test alert`,
         }),
         signal: AbortSignal.timeout(10000),
       });

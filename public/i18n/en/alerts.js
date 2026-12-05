@@ -111,4 +111,5 @@ export default {
   "Übersprungen: {sym} (Rang {rank}, schon im Depot {other})": "Skipped: {sym} (rank {rank}, already held in {other})",
   "Nur Hinweis, Kauf und Verkauf manuell.": "Notice only, buy and sell manually.",
   "RSL {u}": "RSL {u}",
+  "Testnachricht vom {app} ({host}, {time}).": "Test message from {app} ({host}, {time}).",
 };
