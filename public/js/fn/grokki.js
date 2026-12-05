@@ -60,8 +60,8 @@ function basisBar(d,onPick){
     b.onclick=()=>{if(!on)onPick(k);};wrap.append(b);
   }
   const wk=d.weekClose;
-  const txt=fri&&wk?t('Regelkonform: {text} (Woche gilt ab Fr {close} + 30 min als abgeschlossen). Exit-Signale, Rang für den Rank-Schutz und Trailing-Stop der Holdings = Stand Stichtag, wie die RSL-Alarme. Kurs und P&L sind aktuell, die Rangliste ebenfalls.',{text:wk.text,close:wk.close})
-    :t('Aktuell: Verkaufssignale mit laufender Woche (letzter Tageskurs als Wochenschluss), nur zur Orientierung. Das Regelwerk gilt für Signale auf Freitagsschlusskurs; die RSL-Alarme melden nur diese.');
+  const txt=fri&&wk?t('Regelkonform: {text} (Woche gilt ab Fr {close} + 30 min als abgeschlossen). Exit-Signale, Rang für den Rank-Schutz und Trailing-Stop der Holdings = Stand Stichtag, wie die RSL-Alarme. Kurs und P&L sind aktuell, die Rangliste ebenfalls; die Kauf-Kandidaten folgen dem Rang am Stichtag, wie die Alarme.',{text:wk.text,close:wk.close})
+    :t('Aktuell: Verkaufssignale und Kauf-Kandidaten mit laufender Woche (letzter Tageskurs als Wochenschluss). Das Regelwerk gilt für Signale auf Freitagsschlusskurs; die RSL-Alarme folgen dieser Einstellung.');
   const h=html(`<span class="hint" data-basis-hint style="margin:0">${esc(txt)}</span>`);
   wrap.append(h);
   return wrap;
@@ -1067,8 +1067,14 @@ async function rsl(ctx) {
     const rankRows=allRows.slice(0, topX);
     // Rückkauf-Sperre nach Trailing-Exit (Server: verkaufte Positionen, deren Stop bis zum Verkauf ausgelöst war)
     const lockBy=new Map((d.trailLocks||[]).filter(l=>canonUni(l.universe)===universe).map(l=>[String(l.symbol).toUpperCase(),l]));
-    const slots=buySlotCandidates(allRows, positions||[], {n:cur.n, universe, skipMa:!!cur.maSkip, lockedSymbols:[...lockBy.keys()]});
-    const winLabel=slots.skipMa&&slots.skippedMa.size?t('Rang 1…{n} ohne M&A ({list} übersprungen)',{n:slots.windowEnd??slots.n,list:[...slots.skippedMa].join(', ')}):t('Rang 1…{n}',{n:slots.n});
+    // Kauf-Kandidaten nach der Signal-Basis: Fr-Schluss → Rang am Stichtag (wie die Alarme), Aktuell → aktueller Rang
+    const slotFri=d.basis==='FRI'&&allRows.some(r=>r.friRank!=null);
+    const slotRows=slotFri?allRows.filter(r=>r.friRank!=null).map(r=>({...r,rank:r.friRank})):allRows;
+    const slots=buySlotCandidates(slotRows, positions||[], {n:cur.n, universe, skipMa:!!cur.maSkip, lockedSymbols:[...lockBy.keys()]});
+    const skipNotes=[...(slots.skipMa&&slots.skippedMa.size?[t('{list} M&A',{list:[...slots.skippedMa].join(', ')})]:[]),
+      ...(slots.skippedElsewhere.length?[t('{list} im Depot eines anderen Universums',{list:slots.skippedElsewhere.map(x=>`${x.ticker} (${x.in.join('/')})`).join(', ')})]:[])];
+    const winLabel=(skipNotes.length?t('Rang 1…{n}, übersprungen: {list}',{n:slots.windowEnd??slots.n,list:skipNotes.join('; ')}):t('Rang 1…{n}',{n:slots.n}))+(slotFri?` ${t('(Rang am Freitagsschluss)')}`:'');
+    const skippedElse=new Set(slots.skippedElsewhere.map(x=>String(x.ticker).toUpperCase()));
     const candBy=new Map(slots.candidates.map(c=>[String(c.ticker).toUpperCase(),c]));
     const slotTip=t('Freier Slot: Holdings {h}/{n} ({u})',{h:slots.held,n:slots.n,u:universe});
     const statusCol={key:'_st',label:'Status',html:true,left:true,fmt:(_,r)=>{
@@ -1079,7 +1085,7 @@ async function rsl(ctx) {
       const lk=lockBy.get(tk);
       if(lk) return `<span data-rsl-locked="${esc(r.ticker)}" title="${esc(t('Rückkauf-Sperre nach Trailing-Exit: verkauft am {sold} (Stop ausgelöst, Wochenschluss {close} ≤ Stop {stop} am {hit}). {lock} Wochen kein Wiederkauf, bis {until}; der nächste Rang rückt nach.',{sold:deDate(lk.sellDate),close:fmt(lk.close,2),stop:fmt(lk.stop,2),hit:deDate(lk.hitDate),lock:cur.trailLock,until:deDate(lk.until)}))}" style="display:inline-block;padding:0 5px;border-radius:3px;font-size:10px;font-weight:600;color:#ffa028;border:1px solid #ffa028">${esc(t('gesperrt bis {d}',{d:deDate(lk.until)}))}</span>`;
       if(slots.skippedMa.has(tk)) return `<span data-rsl-maskip="${esc(r.ticker)}" title="${esc(t('M&A ignorieren ist an: Dieser Titel hat ein M&A-Flag und zählt nicht zum Kauf-Fenster; der nächste Rang ohne M&A rückt nach.'))}" style="display:inline-block;padding:0 5px;border-radius:3px;font-size:10px;font-weight:600;color:#ff7a45;border:1px solid #ff7a45">M&amp;A-Skip</span>${other?` <span style="font-size:10px;color:#9b59d0">Depot ${esc(other.join('/'))}</span>`:''}`;
-      const otherTag=other?` <span title="${esc(t('Im Depot unter {list} (zählt nicht für {u}-Slots)',{list:other.join(', '),u:universe}))}" style="font-size:10px;color:#9b59d0;border:1px solid #9b59d0;border-radius:3px;padding:0 3px">Depot ${esc(other.join('/'))}</span>`:'';
+      const otherTag=other?` <span ${skippedElse.has(tk)?`data-rsl-elsewhere="${esc(r.ticker)}" `:''}title="${esc(skippedElse.has(tk)?t('Im Depot unter {list}: zählt nicht zum {u}-Kauf-Fenster, der nächste Rang rückt nach (kein Doppelkauf).',{list:other.join(', '),u:universe}):t('Im Depot unter {list} (zählt nicht für {u}-Slots)',{list:other.join(', '),u:universe}))}" style="font-size:10px;color:#9b59d0;border:1px solid #9b59d0;border-radius:3px;padding:0 3px">Depot ${esc(other.join('/'))}</span>`:'';
       if(c) return `<span data-rsl-buy="${esc(r.ticker)}" title="${esc(`${slotTip} · ${t('Kauf-Kandidat für Slot {s} (nächster nicht gehaltener Titel aus {w}). Nur Markierung — Kauf manuell.',{s:c.slot,w:winLabel})}${r.maFlag?' '+t('⚠ M&A-Flag (M&A ignorieren ist aus) — prüfen.'):''}`)}" style="display:inline-block;padding:0 5px;border-radius:3px;font-size:11px;font-weight:700;background:#2ecc71;color:#000">${esc(t('KAUF'))}</span>${otherTag}`;
       return otherTag||'';
     }};
@@ -1088,7 +1094,7 @@ async function rsl(ctx) {
       ...(d.eu?[{key:'priceLocal',label:t('Lokal'),html:true,fmt:(v,r)=>r.cur&&r.cur!=='EUR'&&Number.isFinite(v)?`<span title="${esc(t('Letzter Kurs in Handelswährung; Rangliste/Stops rechnen in EUR'))}">${esc(px(v))} ${esc(r.cur)}</span>`:'<span class="hint" style="margin:0">EUR</span>'}]:[]),
       ...(rankingVal(d.ranking)==='MOM52_4'?[{key:'score',label:'Mom\n12-1 %',html:true,fmt:v=>Number.isFinite(v)?`<b title="${esc(t('Rendite Wochenschluss vor 52 Wo. → vor 4 Wo. (Rangkriterium)'))}">${num(100*v,2)}${pctSign()}</b>`:'—'}]
         :rankingVal(d.ranking)==='RSL39'?[{key:'score',label:'RSL39',html:true,fmt:v=>Number.isFinite(v)?`<b title="${esc(t('Wochenschluss / SMA 39 Wochenschlüsse (Rangkriterium)'))}">${fmt(v,4)}</b>`:'—'}]:[]),
-      ...(allRows.some(r=>r.friClose!=null)?[{key:'friClose',label:t('Fr-\nSchluss'),fmt:v=>v!=null?px(v):'—',title:t('Schlusskurs am letzten Freitagsschluss{d}, nur zur Orientierung; Rang und Kauf-Kandidaten rechnen mit dem aktuellen Kurs',{d:d.weekClose?.asOf?` (${deDate(d.weekClose.asOf)})`:''})}]:[]),
+      ...(allRows.some(r=>r.friClose!=null)?[{key:'friClose',label:t('Fr-\nSchluss'),fmt:v=>v!=null?px(v):'—',title:(d.basis==='FRI'?t('Schlusskurs am letzten Freitagsschluss{d}; der Rang in der Liste rechnet mit dem aktuellen Kurs, die Kauf-Kandidaten mit dem Rang am Freitagsschluss',{d:d.weekClose?.asOf?` (${deDate(d.weekClose.asOf)})`:''}):t('Schlusskurs am letzten Freitagsschluss{d}, nur zur Orientierung; Rang und Kauf-Kandidaten rechnen mit dem aktuellen Kurs',{d:d.weekClose?.asOf?` (${deDate(d.weekClose.asOf)})`:''}))}]:[]),
       col('rsl',rankingVal(d.ranking)==='RSL26'?t('RSL26\naktuell'):'RSL26\n(RS-Exit)',v=>fmt(v,4)),
       ...(allRows.some(r=>r.friRsl!=null)?[{key:'rslDelta',label:t('Δ RSL26\nWoche'),html:true,fmt:(v,r)=>rslDeltaCell(v,r.friRsl,d,r.friRank!=null?t('Rang am Freitagsschluss {f} → aktuell {r}',{f:r.friRank,r:r.rank}):'')}]:[]),
       col('asOf',t('Stand')),

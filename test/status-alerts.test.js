@@ -315,3 +315,13 @@ test('RSL-Alarme: Strategie je Universum wie die App (byUniverse, sonst Preset, 
   assert.equal(hd.ranking, 'RSL39', 'gespeicherte Werte vor Preset');
   assert.equal(sa.rslUniverseSettings(cfg, 'NDX', UNIVERSE_PRESETS).rankTop, 25, 'NDX ohne Preset: global');
 });
+
+test('rslDiff: im Kauf-Fenster, aber im Depot eines anderen Universums → Hinweis einmal, nächster Rang ist Kandidat', () => {
+  const b = (skipped, list) => ({ pos: {}, buy: { HDAX: { asOf: '2026-12-04', week: '2026-12-04', list, skipped } } });
+  const prev = b([], [{ ticker: 'JEN.DE', rank: 2 }]);
+  const next = b([{ ticker: 'DHER.DE', rank: 1, in: ['SXXP'] }], [{ ticker: 'JEN.DE', rank: 2 }, { ticker: 'OHB.DE', rank: 3 }]);
+  const ev = sa.rslDiff(prev, next);
+  assert.deepEqual(ev.map((e) => e.key.split(':').slice(0, 4).join(':')), ['rsl:buy:HDAX:OHB.DE', 'rsl:skip:HDAX:DHER.DE']);
+  assert.match(ev[1].text, /SXXP/);
+  assert.equal(sa.rslDiff(next, next).length, 0, 'kein zweites Mal');
+});

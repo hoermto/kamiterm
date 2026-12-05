@@ -92,4 +92,6 @@ export default {
   "Keine geschlossene Position {sym}.": "No closed position {sym}.",
   "Keine Position {sym}.": "No position {sym}.",
   "{sym} ist mehrfach offen ({list}). Bitte Universe oder id angeben.": "{sym} is open more than once ({list}). Please give the universe or id.",
+  "RSL: {sym} übersprungen (schon im Depot)": "RSL: {sym} skipped (already held)",
+  "{sym} ({uni}, Rang {rank}) wäre Kauf-Kandidat, ist aber schon im Depot {other}. Kein Doppelkauf; der nächste Rang rückt nach.": "{sym} ({uni}, rank {rank}) would be a buy candidate but is already held in {other}. No double buy; the next rank moves up.",
 };
