@@ -19,6 +19,17 @@ Alle nennenswerten Änderungen am Terminal. Versionsnummer: nur in `package.json
 - **SETTINGS › UI › Mode: Dark | Light grey | White | System** (Standard Dark, gespeichert als `mode`). Light grey: Seite hellgrau, Panels heller, Charts weiß; White: wie TradingView hell. System folgt Windows hell/dunkel und schaltet live um (Dark oder Light grey). Die fünf Farbschemata haben je eine dunklere Variante für die hellen Modi (Amber → gebranntes Orange usw.). Alle Farben kommen aus CSS-Variablen; die TradingView-Charts nehmen Hintergrund, Raster, Achsen und Schrift aus dem Modus (`createChart` in `ui.js`), auf Weiß verblassende Serienfarben (Gold, Silber, Amber, Grau) bekommen dort dunklere Töne (`themeColor`, Marker über `seriesMarkers`). Offene Screens zeichnen beim Umschalten neu.
 - **OHLC-Charts (GP/GIP, FV, DMOV): Symbol und Auflösung als Wasserzeichen** im Hintergrund des Kursbereichs wie in TradingView („AAPL, 1D“, Name darunter wenn bekannt; ohne Börsenpräfix). Über den gemeinsamen Baustein `ohlc-chart.js` (Lightweight Charts `createTextWatermark`). Auch in den GSW-Charts ① Signal, ② Kursverhältnis und ③ Kurse („GLD / SLV, 1D“, „GLD · SLV, 1D“).
 
+### Änderungen
+- **RSL Kauf-Kandidaten: im anderen Universum gehaltene Titel werden übersprungen,** der nächste Rang rückt nach (kein Doppelkauf); der Screen markiert sie, der Alarm meldet „übersprungen (schon im Depot …)“.
+- **RSL Signal-Basis gilt für Kauf-Kandidaten und Alarme:** „Fr-Schluss“ → Kauf-Kandidaten nach dem Rang am Freitagsschluss (Rangliste bleibt aktuell); „Aktuell“ → laufende Woche, und die RSL-Alarme rechnen dann ebenfalls mit der laufenden Woche.
+
+### Fehlerbehebungen (RSL26-Prüfung 04.12.2026, `tasks/2026-12-04-rsl26-check-findings.md`)
+- **RSL-Alarme für HDAX/STOXX 600 mit der Strategie des Reiters:** zuletzt benutzte Werte je Universum, sonst die Research-Voreinstellung (HDAX Kandidat B, STOXX 600 Kandidat A). Bisher galten die SPX-Werte (RSL26-Rangliste, RRG-Exit), mit falschem Verkaufssignal und anderen Kauf-Kandidaten als im Screen.
+- **RSL26 › Holdings anderer Universen:** Rang im eigenen Universum, dessen Strategie und dessen Wochenschluss-Stichtag, wie die Alarme. Bisher wurden sie nur untereinander gereiht (z. B. HAS Rang 5 statt 59 im HDAX-Reiter, Verkaufssignal verschwand) und mit dem Stichtag des offenen Reiters geschnitten.
+- **RSL-Buch HDAX/STOXX 600: Preis in Landeswährung:** Auswahl EUR | Landeswährung bei Kauf, Verkauf und Bearbeiten; der Server rechnet zum Devisenschluss des Tages in EUR um (wie die Kursreihen) und nennt Kurs und Datum in der Meldung. Bisher wurde ein CHF-Preis mit der EUR-Reihe verglichen (P&L und Stop falsch).
+- **Teilverkauf:** Die Kaufgebühr zählt nur einmal (beim offenen Rest), in der Holdings-Tabelle und in der Equity-Kurve.
+- **RRG-Exit ohne Rang:** zählt auch nach der Wechselwoche als außerhalb des Rank-Schutzes (bisher nur in der Wechselwoche). Backtests SPX/HDAX/STOXX 600 unverändert.
+
 ## [1.9.0] – 2026-11-30
 
 ### Neue Funktionen

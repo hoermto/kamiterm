@@ -164,3 +164,22 @@ The alerts are not affected (per-universe cut-off).
 4. **F4.**
 5. **F5**, after your decision.
 6. **D1, D2** as you decide.
+
+## Status (2026-12-05)
+
+All findings are fixed, and both decisions are implemented as you decided. Each fix was checked on an isolated data copy.
+
+| # | Commit | Check |
+|---|---|---|
+| F2 | 6fed415 | NESN: no false sell signal; HDAX/SXXP alert candidates = screen (DHER/JEN/OHB/BAYN, SOI/ATS/FRO/MOH) |
+| F1 + F3 | 505ddec | All 8 positions identical from the SPX, HDAX and SXXP tabs (rank, signal, mode, RSL); each universe uses its own cut-off |
+| F6 | 2e008ab | Test: 10 @ 100, sell 4 @ 110 → 98 (table and equity curve) |
+| F4 | d2e42d2 | NESN 85 CHF → 90.52 EUR (EURCHF 0.9390 on 2026-09-01); unknown ticker → clear error |
+| F5 | bd70070 | Test for the crafted trail; 10-year backtests SPX/HDAX/SXXP unchanged (CAGR, MaxDD, trades) |
+| D1, D2 | ec34efa | See below |
+
+- **D1.** Held in another universe → not part of the buy window. The next rank moves up. The screen marks the stock, and the alert reports "übersprungen (schon im Depot …)" once. Check: DHER.DE held in SXXP and rank 1 in HDAX → HDAX candidates JEN/OHB/BAYN/NDX1, in the screen and in the alert.
+- **D2.** The signal basis (`amberPrefs.rslBasis`) applies to buy candidates and alerts.
+  - "Fr-Schluss": candidates use the rank at the Friday close. The list still shows current ranks.
+  - "Aktuell": the alerts also use the running week.
+
