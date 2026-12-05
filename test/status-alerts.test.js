@@ -68,8 +68,9 @@ test('RSL: Verkaufssignal einmal, neue Kauf-Kandidaten (neu beobachtetes Univers
   const b = { pos: { p1: { ...a.pos.p1, signal: true, reason: 'Rang-Exit' } },
     buy: { SPX: { asOf: '2026-11-21', list: [{ ticker: 'MSFT', rank: 1 }, { ticker: 'NVDA', rank: 2 }] }, DAX: { asOf: '2026-11-21', list: [{ ticker: 'SAP', rank: 1 }] } } };
   const ev = sa.rslDiff(a, b);
-  assert.deepEqual(ev.map((e) => e.key).sort(), ['rsl:buy:DAX:SAP:2026-11-21', 'rsl:buy:SPX:NVDA:2026-11-21', 'rsl:sell:p1:Rang-Exit:2026-11-20']);
-  assert.deepEqual(ev.map((e) => e.kind).sort(), ['rslBuy', 'rslBuy', 'rslSell']);
+  assert.deepEqual(ev.map((e) => e.key).sort(), ['rsl:DAX:2026-11-21:B:SAP', 'rsl:SPX:2026-11-21:B:NVDA,S:p1']);
+  assert.deepEqual(ev.map((e) => e.kind).sort(), ['rslBuy', 'rslSell']);
+  assert.equal(ev.find((e) => e.ref.universe === 'SPX').title, 'RSL SPX: Verkauf AAPL · Kauf MSFT, NVDA');
   assert.equal(sa.rslDiff(b, b).length, 0);
 });
 
@@ -148,7 +149,7 @@ test('Ohne Stand: GSW meldet fällige Swaps, keine alten Buchungen; RSL alle Sig
   assert.deepEqual(sa.applySnapshot(sa.emptyState(), gsw, g, {}).events.map((e) => e.key), ['gsw:due:L1:silver:sig2026-11-20']);
   const r = { pos: { a: { symbol: 'MRNA', universe: 'SPX', signal: true, reason: 'SL >20%', lastDate: '2026-11-20' }, b: { symbol: 'ACN', universe: 'SPX', signal: false } },
     buy: { SPX: { asOf: '2026-11-20', list: [{ ticker: 'NVDA', rank: 1 }] } } };
-  assert.deepEqual(sa.applySnapshot(sa.emptyState(), rsl, r, {}).events.map((e) => e.key).sort(), ['rsl:buy:SPX:NVDA:2026-11-20', 'rsl:sell:a:SL >20%:2026-11-20']);
+  assert.deepEqual(sa.applySnapshot(sa.emptyState(), rsl, r, {}).events.map((e) => e.key).sort(), ['rsl:SPX:2026-11-20:B:NVDA,S:a']);
 });
 
 test('evaluate: fehlende status-alerts.json → einmal alle aktuellen Signale, dann nichts doppelt', async () => {
@@ -285,11 +286,9 @@ test('RSL Freitagsschluss: Schlüssel je Woche, Text nennt den Stichtag', () => 
   const b = { pos: { p1: { ...a.pos.p1, signal: true, reason: 'SL >20%', lastDate: '2026-11-20', week: '2026-11-20', holiday: false } },
     buy: { SPX: { asOf: '2026-11-19', week: '2026-11-20', holiday: true, list: [{ ticker: 'NVDA', rank: 1 }] } } };
   const ev = sa.rslDiff(a, b);
-  const sell = ev.find((e) => e.kind === 'rslSell'), buyE = ev.find((e) => e.kind === 'rslBuy');
-  assert.equal(sell.key, 'rsl:sell:p1:SL >20%:wk2026-11-20');
-  assert.match(sell.text, /Basis Freitagsschluss 20\.11\.2026/);
-  assert.equal(buyE.key, 'rsl:buy:SPX:NVDA:wk2026-11-20');
-  assert.match(buyE.text, /Basis Wochenschluss 19\.11\.2026 \(Freitag kein Handelstag\)/);
+  assert.equal(ev.length, 1, 'eine Meldung je Universum');
+  assert.equal(ev[0].key, 'rsl:SPX:wk2026-11-20:B:NVDA,S:p1');
+  assert.match(ev[0].text, /Basis Wochenschluss 19\.11\.2026 \(Freitag kein Handelstag\)/);
   assert.equal(sa.rslDiff(b, b).length, 0, 'gleiche Woche: nichts');
 });
 
@@ -321,7 +320,27 @@ test('rslDiff: im Kauf-Fenster, aber im Depot eines anderen Universums → Hinwe
   const prev = b([], [{ ticker: 'JEN.DE', rank: 2 }]);
   const next = b([{ ticker: 'DHER.DE', rank: 1, in: ['SXXP'] }], [{ ticker: 'JEN.DE', rank: 2 }, { ticker: 'OHB.DE', rank: 3 }]);
   const ev = sa.rslDiff(prev, next);
-  assert.deepEqual(ev.map((e) => e.key.split(':').slice(0, 4).join(':')), ['rsl:buy:HDAX:OHB.DE', 'rsl:skip:HDAX:DHER.DE']);
-  assert.match(ev[1].text, /SXXP/);
+  assert.deepEqual(ev.map((e) => e.key), ['rsl:HDAX:wk2026-12-04:B:OHB.DE,X:DHER.DE']);
+  assert.match(ev[0].text, /Übersprungen: DHER\.DE \(Rang 1, schon im Depot SXXP\) \(neu\)/);
   assert.equal(sa.rslDiff(next, next).length, 0, 'kein zweites Mal');
+});
+
+test('RSL-Meldung je Universum: Verkauf mit Schluss und P&L, Kauf mit Stück und Betrag, Konto', () => {
+  const uni = { asOf: '2026-12-04', week: '2026-12-04', holiday: false, cur: 'USD', n: 5,
+    sells: [{ id: 'h', symbol: 'HAS', qty: 10, close: 98.12, pnlPct: 5.3, pnlAbs: 48.9, reason: 'RRG schwach & Rang > 25' }],
+    buys: [{ ticker: 'PTC', rank: 3, price: 180, qty: 12.3456, amount: 2222.21 }],
+    account: { deposit: 10000, cash: 120, proceeds: 980.2, equity: 11725, cap: 2345, cashLeft: 97.79, missing: [] }, skipped: [] };
+  const next = { pos: { h: { symbol: 'HAS', universe: 'SPX', signal: true } }, buy: { SPX: { asOf: '2026-12-04', week: '2026-12-04', list: [{ ticker: 'PTC', rank: 3 }] } }, uni: { SPX: uni } };
+  const [e] = sa.rslDiff({ pos: {}, buy: {} }, next);
+  assert.equal(e.title, 'RSL SPX: Verkauf HAS · Kauf PTC');
+  assert.equal(e.ref.symbol, 'HAS');
+  const L = e.text.split('\n');
+  assert.match(L[0], /Basis Freitagsschluss 04\.12\.2026/);
+  assert.equal(L[2], '• HAS · 10 Stk. · Schluss 98,12 USD · P&L +5,30 % / +48,90 USD · RRG schwach & Rang > 25 (neu)');
+  assert.equal(L[3], 'Kaufen (je max. Equity / 5 = 2.345,00 USD):');
+  assert.equal(L[4], '• PTC (Rang 3) · 12,3456 Stk. × 180,00 = 2.222,21 USD (neu)');
+  assert.equal(L[5], 'Konto SPX: Cash 120,00 + Verkaufserlös 980,20 = 1.100,20 USD · Equity 11.725,00 USD · Cash danach 97,79 USD');
+  const noDep = sa.rslUniText('SPX', { ...uni, account: null, buys: [{ ticker: 'PTC', rank: 3, price: 180 }] });
+  assert.match(noDep, /PTC \(Rang 3\) · Kurs 180,00 USD/);
+  assert.match(noDep, /Einlage SPX in RSL26 › Holdings eintragen/);
 });

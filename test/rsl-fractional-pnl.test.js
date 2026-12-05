@@ -160,3 +160,22 @@ test('Teilverkauf: Kaufgebühr nur einmal (beim offenen Rest), Tabelle und Equit
   const eq = buildEquity({ positions: [rest, part], seriesBy: new Map([['X', bars]]), benchBars: bars, today: t('2026-01-08') });
   assert.equal(eq.pnl, 98);
 });
+
+test('rslAccount + planBuys: Einlage, Zinseszins, Budget = min(Equity/N, Cash)', async () => {
+  const { rslAccount, planBuys } = await import('../public/js/fn/rsl-pnl.js');
+  const pos = [
+    { symbol: 'A', universe: 'SPX', buyPrice: 100, qty: 20, status: 'closed', closedDate: '2026-02-01', sellPrice: 150 }, // +1000 − 2
+    { symbol: 'B', universe: 'SPX', buyPrice: 50, qty: 40, status: 'open', lastClose: 60 },
+    { symbol: 'C', universe: 'HDAX', buyPrice: 10, qty: 1, status: 'open', lastClose: 10 },
+  ];
+  const a = rslAccount(pos, { deposit: 5000, fee: 1, universe: 'SPX' });
+  assert.equal(a.cash, 5000 - 2001 + 2999 - 2001); // 3997
+  assert.equal(a.openValue, 2400);
+  assert.equal(a.equity, 6397);
+  assert.equal(rslAccount(pos, { universe: 'SPX' }), null, 'ohne Einlage kein Konto');
+  const p = planBuys([{ ticker: 'X', price: 100 }, { ticker: 'Y', price: 30 }, { ticker: 'Z', price: 10 }], { cash: a.cash, equity: a.equity, n: 3, fee: 1 });
+  assert.equal(Math.round(p.cap * 100) / 100, 2132.33);
+  assert.deepEqual(p.buys.map((b) => b.qty), [21.3133, 62.1223, 0]); // zweiter Kauf: Rest-Cash 1864,67 < Cap
+  assert.ok(p.cashLeft >= 0 && p.cashLeft < 1);
+  assert.deepEqual(planBuys([{ ticker: 'X', price: 100 }], { cash: 1000, equity: 1000, n: 1, fee: 1, fractional: false }).buys[0].qty, 9);
+});

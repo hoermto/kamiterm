@@ -2,7 +2,7 @@ import {api,esc,px,big,num} from '../api.js';
 import {holdingsGpCommand,closedGpCommand} from '../gp-overlay.js';
 import {table,kv,sect,tabs,html,equityChart,downloadText} from '../ui.js';
 import {topXVal,buySlotCandidates} from './rsl-slots.js';
-import {pnlRow,pnlTotals} from './rsl-pnl.js';
+import {pnlRow,pnlTotals,rslAccount,planBuys,UNI_CUR} from './rsl-pnl.js';
 import {getPrefs,savePrefs} from '../prefs.js';
 import {highlightRows} from '../highlight.js';
 import { dateLocale, locale, t, lang } from '../i18n.js';
@@ -881,6 +881,17 @@ async function rsl(ctx) {
     curFollowsUni(addForm);
     addForm.onsubmit=e=>{e.preventDefault();post({action:'ADD',...Object.fromEntries(new FormData(addForm))});};
     holdingsHost.append(addForm);
+    // Einlage je Universum: Konto des echten Depots (Cash = Einlage − Käufe − Gebühren + Verkaufserlöse, Zinseszins);
+    // Grundlage der Kauf-Beträge (je Kauf min(Equity / N, Cash)), wie in den RSL-Alarmen
+    const dU=fUni==='ALL'?universe:fUni, dCur=UNI_CUR[dU]||'USD', dep=bundle.deposits?.[dU];
+    const acct=rslAccount([...posAll,...soldAll],{deposit:dep,fee:Number(cur.fee??1),universe:dU});
+    const acctTxt=acct?t('Cash {cash} · Equity {eq} · je Kauf max. Equity / {n} = {cap}',{cash:money2(acct.cash,dCur),eq:money2(acct.equity,dCur),n:cur.n,cap:money2(acct.equity/(Number(cur.n)||5),dCur)})+(acct.missing.length?` · ${t('ohne Stück/Kurs nicht gezählt: {list}',{list:acct.missing.join(', ')})}`:'')
+      :t('Ohne Einlage keine Kauf-Beträge in den Alarmen. Cash = Einlage − Käufe − Gebühren + Verkaufserlöse.');
+    const depForm=html(`<form data-deposit style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0">
+      <label title="${esc(t('Startgeld des echten Depots für {u} in {cur}. Gewinne und Verluste aus Käufen und Verkäufen wirken darauf (Zinseszins).',{u:dU,cur:dCur}))}">${esc(t('Einlage {u}',{u:dU}))} <input name="amount" inputmode="decimal" value="${dep!=null?(lang()==='de'?String(dep).replace('.',','):String(dep)):''}" placeholder="${esc(dCur)}" style="width:90px"></label>
+      <span>${esc(dCur)}</span><button type="submit">${esc(t('Speichern'))}</button><span class="hint" data-account style="margin:0">${esc(acctTxt)}</span></form>`);
+    depForm.onsubmit=e=>{e.preventDefault();post({action:'DEPOSIT',universe:dU,amount:new FormData(depForm).get('amount')});};
+    holdingsHost.append(depForm);
     if(pos.length) {
       const posTable=table(pos,[
         {key:'exitSignal',label:'Exit?',html:true,fmt:(v,r)=>r.signalPending?`<span title="${esc(r.exitHint||'')}">—</span>`:v?`<b style="color:var(--down)" title="${esc(r.exitHint||t('Exit-Signal'))}">${esc(t('JA'))}</b>`:`<span title="${esc(r.exitHint||t('kein Exit-Signal'))}">—</span>`},
@@ -1009,6 +1020,7 @@ async function rsl(ctx) {
       if(!ctx.live())return;
       d.positions=fresh.positions;
       d.sold=fresh.sold;
+      d.deposits=fresh.deposits;
       d.book=fresh.book;
       d.bookAction=fresh.bookAction;
       d.trailLocks=fresh.trailLocks||[];
@@ -1070,7 +1082,15 @@ async function rsl(ctx) {
     // Kauf-Kandidaten nach der Signal-Basis: Fr-Schluss → Rang am Stichtag (wie die Alarme), Aktuell → aktueller Rang
     const slotFri=d.basis==='FRI'&&allRows.some(r=>r.friRank!=null);
     const slotRows=slotFri?allRows.filter(r=>r.friRank!=null).map(r=>({...r,rank:r.friRank})):allRows;
-    const slots=buySlotCandidates(slotRows, positions||[], {n:cur.n, universe, skipMa:!!cur.maSkip, lockedSymbols:[...lockBy.keys()]});
+    // Verkaufssignal = Slot wird frei (wie Backtest und Alarme); der verkaufte Titel ist kein Kauf-Kandidat
+    const sellHere=(positions||[]).filter(p=>canonUni(p.universe)===universe&&p.exitSignal);
+    const heldHere=new Set((positions||[]).filter(p=>canonUni(p.universe)===universe).map(p=>String(p.symbol).toUpperCase()));
+    const slots=buySlotCandidates(slotRows, (positions||[]).filter(p=>!sellHere.includes(p)), {n:cur.n, universe, skipMa:!!cur.maSkip, lockedSymbols:[...lockBy.keys(),...sellHere.map(p=>p.symbol)]});
+    // Kauf-Beträge aus dem Konto (Einlage), Verkaufserlöse der Signale eingerechnet
+    const acctR=rslAccount([...(positions||[]),...(d.sold||[])],{deposit:d.deposits?.[universe],fee:Number(cur.fee??1),universe});
+    const planR=acctR?planBuys(slots.candidates.map(c=>{const r=slotRows.find(x=>x.ticker===c.ticker);return {...c,price:slotFri?(r?.friClose??r?.price):r?.price};}),
+      {cash:acctR.cash+sellHere.reduce((a,p)=>a+(Number(p.qty)>0&&p.lastClose>0?p.lastClose*Number(p.qty)-Number(cur.fee??1):0),0),equity:acctR.equity,n:cur.n,fee:Number(cur.fee??1),fractional:rslFlag(cur.fractional)}):null;
+    const planBy=new Map((planR?.buys||[]).map(b=>[String(b.ticker).toUpperCase(),b]));
     const skipNotes=[...(slots.skipMa&&slots.skippedMa.size?[t('{list} M&A',{list:[...slots.skippedMa].join(', ')})]:[]),
       ...(slots.skippedElsewhere.length?[t('{list} im Depot eines anderen Universums',{list:slots.skippedElsewhere.map(x=>`${x.ticker} (${x.in.join('/')})`).join(', ')})]:[])];
     const winLabel=(skipNotes.length?t('Rang 1…{n}, übersprungen: {list}',{n:slots.windowEnd??slots.n,list:skipNotes.join('; ')}):t('Rang 1…{n}',{n:slots.n}))+(slotFri?` ${t('(Rang am Freitagsschluss)')}`:'');
@@ -1079,14 +1099,14 @@ async function rsl(ctx) {
     const slotTip=t('Freier Slot: Holdings {h}/{n} ({u})',{h:slots.held,n:slots.n,u:universe});
     const statusCol={key:'_st',label:'Status',html:true,left:true,fmt:(_,r)=>{
       const tk=String(r.ticker).toUpperCase();
-      if(slots.heldSymbols.has(tk)) return `<span data-rsl-held="${esc(r.ticker)}" title="${esc(t('Im Depot (offene Position {u}) · Rang {r}',{u:universe,r:r.rank}))}" style="display:inline-block;padding:0 5px;border-radius:3px;font-size:11px;font-weight:700;background:#3d7bd9;color:#000">${esc(t('im Depot'))}</span>`;
+      if(heldHere.has(tk)) return `<span data-rsl-held="${esc(r.ticker)}" title="${esc(t('Im Depot (offene Position {u}) · Rang {r}',{u:universe,r:r.rank}))}" style="display:inline-block;padding:0 5px;border-radius:3px;font-size:11px;font-weight:700;background:#3d7bd9;color:#000">${esc(t('im Depot'))}</span>`;
       const c=candBy.get(tk);
       const other=slots.heldElsewhere.get(tk);
       const lk=lockBy.get(tk);
       if(lk) return `<span data-rsl-locked="${esc(r.ticker)}" title="${esc(t('Rückkauf-Sperre nach Trailing-Exit: verkauft am {sold} (Stop ausgelöst, Wochenschluss {close} ≤ Stop {stop} am {hit}). {lock} Wochen kein Wiederkauf, bis {until}; der nächste Rang rückt nach.',{sold:deDate(lk.sellDate),close:fmt(lk.close,2),stop:fmt(lk.stop,2),hit:deDate(lk.hitDate),lock:cur.trailLock,until:deDate(lk.until)}))}" style="display:inline-block;padding:0 5px;border-radius:3px;font-size:10px;font-weight:600;color:#ffa028;border:1px solid #ffa028">${esc(t('gesperrt bis {d}',{d:deDate(lk.until)}))}</span>`;
       if(slots.skippedMa.has(tk)) return `<span data-rsl-maskip="${esc(r.ticker)}" title="${esc(t('M&A ignorieren ist an: Dieser Titel hat ein M&A-Flag und zählt nicht zum Kauf-Fenster; der nächste Rang ohne M&A rückt nach.'))}" style="display:inline-block;padding:0 5px;border-radius:3px;font-size:10px;font-weight:600;color:#ff7a45;border:1px solid #ff7a45">M&amp;A-Skip</span>${other?` <span style="font-size:10px;color:#9b59d0">Depot ${esc(other.join('/'))}</span>`:''}`;
       const otherTag=other?` <span ${skippedElse.has(tk)?`data-rsl-elsewhere="${esc(r.ticker)}" `:''}title="${esc(skippedElse.has(tk)?t('Im Depot unter {list}: zählt nicht zum {u}-Kauf-Fenster, der nächste Rang rückt nach (kein Doppelkauf).',{list:other.join(', '),u:universe}):t('Im Depot unter {list} (zählt nicht für {u}-Slots)',{list:other.join(', '),u:universe}))}" style="font-size:10px;color:#9b59d0;border:1px solid #9b59d0;border-radius:3px;padding:0 3px">Depot ${esc(other.join('/'))}</span>`:'';
-      if(c) return `<span data-rsl-buy="${esc(r.ticker)}" title="${esc(`${slotTip} · ${t('Kauf-Kandidat für Slot {s} (nächster nicht gehaltener Titel aus {w}). Nur Markierung — Kauf manuell.',{s:c.slot,w:winLabel})}${r.maFlag?' '+t('⚠ M&A-Flag (M&A ignorieren ist aus) — prüfen.'):''}`)}" style="display:inline-block;padding:0 5px;border-radius:3px;font-size:11px;font-weight:700;background:#2ecc71;color:#000">${esc(t('KAUF'))}</span>${otherTag}`;
+      if(c) return `<span data-rsl-buy="${esc(r.ticker)}" title="${esc(`${slotTip} · ${t('Kauf-Kandidat für Slot {s} (nächster nicht gehaltener Titel aus {w}). Nur Markierung — Kauf manuell.',{s:c.slot,w:winLabel})}${planBy.get(tk)?.qty>0?` · ${t('Betrag: {q} Stk. × {p} = {a}',{q:num(planBy.get(tk).qty,4),p:fmt(planBy.get(tk).price,2),a:money2(planBy.get(tk).amount,UNI_CUR[universe]||'USD')})}`:''}${r.maFlag?' '+t('⚠ M&A-Flag (M&A ignorieren ist aus) — prüfen.'):''}`)}" style="display:inline-block;padding:0 5px;border-radius:3px;font-size:11px;font-weight:700;background:#2ecc71;color:#000">${esc(t('KAUF'))}</span>${otherTag}`;
       return otherTag||'';
     }};
     const rankTable=table(rankRows,[

@@ -408,4 +408,9 @@ export default {
   "Kein Devisenkurs {fx} bis {d}": "No exchange rate {fx} up to {d}",
   "{sym} ist nicht in {u}: Landeswährung unbekannt, Preis bitte in EUR eingeben": "{sym} is not in {u}: local currency unknown, please enter the price in EUR",
   "{v} {cur} = {eur} EUR (Kurs {fx} vom {d})": "{v} {cur} = {eur} EUR (rate {fx} on {d})",
+  "Cash {cash} · Equity {eq} · je Kauf max. Equity / {n} = {cap}": "cash {cash} · equity {eq} · each buy max. equity / {n} = {cap}",
+  "Ohne Einlage keine Kauf-Beträge in den Alarmen. Cash = Einlage − Käufe − Gebühren + Verkaufserlöse.": "Without a deposit the alerts show no buy amounts. Cash = deposit − buys − fees + sale proceeds.",
+  "Startgeld des echten Depots für {u} in {cur}. Gewinne und Verluste aus Käufen und Verkäufen wirken darauf (Zinseszins).": "Starting money of the real {u} account in {cur}. Gains and losses from buys and sells compound on it.",
+  "Einlage {u}": "Deposit {u}",
+  "Betrag: {q} Stk. × {p} = {a}": "amount: {q} sh. × {p} = {a}",
 };

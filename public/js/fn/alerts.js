@@ -71,7 +71,7 @@ async function render(ctx) {
       { key: 'at', label: t('Zeit'), left: true, fmt: (v) => dt(v) },
       { key: 'kind', label: t('Typ'), left: true, html: true, fmt: (v, r) => `<span data-kind="${esc(v)}" style="color:${KIND_COLORS[v] || '#ccc'};font-weight:600">${esc(t(KIND_LABELS[v] || v))}</span>${r.bell === false ? ` <span data-muted title="${esc(t('Über die Glocke abgewählt (SETTINGS › Benachrichtigungen): kein Popup, zählt nicht im 🔔'))}">🔕</span>` : ''}` },
       { key: 'title', label: t('Alarm'), left: true, lbl: true },
-      { key: 'text', label: 'Details', left: true },
+      { key: 'text', label: 'Details', left: true, html: true, fmt: (v) => `<span style="white-space:pre-line">${esc(v || '')}</span>` }, // RSL-Meldungen mehrzeilig
       { key: 'delivery', label: t('Zustellung'), left: true, fmt: (v) => deliveryText(v) },
       { key: 'ackedAt', label: 'Status', left: true, html: true, sort: false, fmt: (v, r) => (v ? `<span class="dim" title="${esc(t('quittiert {time}', { time: dt(v) }))}">✓ ${t('quittiert')}</span>` : `<button type="button" data-ack="${esc(r.id)}" title="${esc(t('Als gesehen markieren'))}">${t('Quittieren')}</button>`) },
     ], { max: 1000, onRow: (r) => { const tg = alertTarget(r); if (tg) ctx.go(tg.cmd); } }));

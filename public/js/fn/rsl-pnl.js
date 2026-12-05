@@ -39,3 +39,54 @@ export function pnlTotals(positions, opts = {}) {
   for (const t of Object.values(by)) for (const k of ['realized', 'unrealized', 'total']) t[k] = Math.round(t[k] * 100) / 100;
   return { byCur: by, currencies: Object.keys(by), closed: closedN, open: openN, wins, winRate: closedN ? (wins / closedN) * 100 : null, missing };
 }
+
+/**
+ * Konto eines Universums (echtes Depot, Zinseszins): Cash = Einlage − Σ (Kaufkurs × Stück + Kaufgebühr)
+ * + Σ (Verkaufskurs × Stück − Verkaufsgebühr). Teilverkauf (partialOf): Kaufgebühr nur beim offenen Rest.
+ * Equity = Cash + Σ offene Positionen × letzter Kurs (lastClose, sonst Kaufkurs).
+ * positions: alle Positionen (offen + geschlossen); nur die des Universums zählen. Ohne Einlage → null.
+ * -> { deposit, cash, openValue, equity, missing: [Symbole ohne Stück/Kurs] } | null
+ */
+export function rslAccount(positions, { deposit, fee = 1, universe } = {}) {
+  const dep = Number(deposit);
+  if (!(dep > 0)) return null;
+  let cash = dep, openValue = 0;
+  const missing = [];
+  for (const p of positions || []) {
+    if ((p.universe || 'SPX') !== universe) continue;
+    const qty = Number(p.qty), buy = Number(p.buyPrice);
+    if (!(qty > 0 && buy > 0)) { missing.push(p.symbol); continue; }
+    cash -= buy * qty + (p.partialOf ? 0 : fee);
+    if (p.status === 'closed' || p.closedDate) {
+      const sp = Number(p.sellPrice);
+      if (sp > 0) cash += sp * qty - fee; else missing.push(p.symbol);
+    } else {
+      const px = Number(p.lastClose);
+      openValue += (px > 0 ? px : buy) * qty;
+    }
+  }
+  return { deposit: dep, cash, openValue, equity: cash + openValue, missing };
+}
+
+/**
+ * Käufe für freie Slots (wie der Backtest: Budget = min(Equity / N, Cash)), der Reihe nach in Rang-Reihenfolge.
+ * cands: [{ ticker, rank, price }]; Gebühr je Kauf vom Budget abgezogen; fractional → 4 Nachkommastellen, sonst ganze Stück.
+ * -> { cap, buys: [{ ...c, qty, amount, cost }], cashLeft }
+ */
+export function planBuys(cands, { cash, equity, n, fee = 1, fractional = true } = {}) {
+  const N = Math.max(1, Math.floor(Number(n)) || 1);
+  const cap = Number(equity) / N;
+  let left = Number(cash);
+  const buys = [];
+  for (const c of cands || []) {
+    const price = Number(c.price);
+    const budget = Math.max(0, Math.min(cap, left));
+    const invest = budget - fee;
+    let qty = invest > 0 && price > 0 ? invest / price : 0;
+    qty = fractional ? Math.floor(qty * 1e4) / 1e4 : Math.floor(qty);
+    const amount = qty * price, cost = qty > 0 ? amount + fee : 0;
+    left -= cost;
+    buys.push({ ...c, qty, amount, cost });
+  }
+  return { cap, buys, cashLeft: left };
+}
