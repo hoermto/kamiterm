@@ -862,3 +862,14 @@ test('bookOnly skips universe scan and backtest and returns the book quickly', a
 test('Gruppe Kamikaze: DMOV, DSCAN (Scan), GSW, GSWBT (AT-9)', () => {
   for (const id of ['DMOV', 'DSCAN', 'GSW', 'GSWBT']) assert.equal(FUNCS[id]?.group, 'Kamikaze', id);
 });
+
+test('evaluateTrailExit: ohne Rang zählt als außerhalb Rank-Schutz, auch nach der Wechselwoche (RANK, CONFIRM)', () => {
+  const trail = [{ quadrant: 'Leading', time: 1 }, { quadrant: 'Weakening', time: 2 }, { quadrant: 'Weakening', time: 3 }];
+  for (const mode of ['RANK', 'CONFIRM']) {
+    const withRank = evaluateTrailExit(trail, { rank: 26 }, { mode, rankTop: 25, confirmWeeks: 3, rsExit: false });
+    const noRank = evaluateTrailExit(trail, { rank: null }, { mode, rankTop: 25, confirmWeeks: 3, rsExit: false });
+    assert.ok(withRank.exitHint, `${mode} Rang 26`);
+    assert.ok(noRank.exitHint, `${mode} ohne Rang`);
+    assert.ok(!evaluateTrailExit(trail, { rank: 3 }, { mode: 'RANK', rankTop: 25, rsExit: false }).exitHint, 'Rang 3 geschützt');
+  }
+});

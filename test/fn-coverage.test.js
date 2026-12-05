@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { withLang } from "../lib/i18n.js";
 
 import { parseFredCsv } from "../lib/fn/ecst.js";
 import {
@@ -378,7 +379,7 @@ test("OVDV: VIX term structure shape", () => {
 });
 
 // ---------- DES outside the US: Yahoo session and profile ----------
-test("DES: Vodafone profile from Yahoo's quoteSummary", () => {
+test("DES: Vodafone profile from Yahoo's quoteSummary (English formats)", () => withLang("en", () => {
   const p = parseProfile(
     json("yahoo-quotesummary-vod.json").quoteSummary.result[0],
   );
@@ -403,7 +404,7 @@ test("DES: Vodafone profile from Yahoo's quoteSummary", () => {
   assert.equal(p.low52, 85.08); // fed to the price line, so both show the same range
   assert.equal(p.high52, 132.072);
   assert.equal(parseProfile(null), null);
-});
+}));
 
 function fakeYahoo(script) {
   const calls = [];

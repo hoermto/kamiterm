@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { withLang } from '../lib/i18n.js';
 import { hasWeeklies, entryDateFor, targetExpiry, firstCallAbove, earlyAssignment, buyWriteQuote } from '../lib/buywrite.js';
 
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
@@ -42,7 +43,7 @@ test('earlyAssignment: in the money with time value below the dividend', () => {
   assert.equal(earlyAssignment({ price: 99, strike: 100, bid: 0.1, dividend: 0.5 }).risk, false, 'out of the money');
 });
 
-test('buyWriteQuote: weekly, expiry, strike, premium, dividend in % of the price', () => {
+test('buyWriteQuote: weekly, expiry, strike, premium, dividend in % of the price', () => withLang('en', () => {
   const r = buyWriteQuote(weeklyChain, { exDate: '2026-11-24', dividend: 0.51, today: '2026-11-14' });
   assert.equal(r.weekly, true); assert.equal(r.entryDate, '2026-11-20'); assert.equal(r.expiry, '2026-11-27'); assert.equal(r.dte, 7);
   assert.equal(r.call.strike, 102.5);
@@ -62,7 +63,7 @@ test('buyWriteQuote: weekly, expiry, strike, premium, dividend in % of the price
   assert.match(buyWriteQuote(weeklyChain, { exDate: '2026-11-10', dividend: 0.5, today: '2026-11-14' }).reason, /not ahead/);
   // Saturday before a Monday ex-date: the next trading day is the ex-date itself.
   assert.equal(buyWriteQuote(weeklyChain, { exDate: '2026-11-23', dividend: 0.5, today: '2026-11-21' }).tooLate, true);
-});
+}));
 
 import { bsCall, premiumAtEntry, tradingDayOnOrAfter } from '../lib/buywrite.js';
 
@@ -79,7 +80,7 @@ test('bsCall: known values; premiumAtEntry shrinks with fewer days and keeps the
   assert.equal(tradingDayOnOrAfter('2026-11-20'), '2026-11-20');
 });
 
-test('buyWriteQuote: monthly fallback when no expiry lies in the DTE range', () => {
+test('buyWriteQuote: monthly fallback when no expiry lies in the DTE range', () => withLang('en', () => {
   const none = buyWriteQuote(monthlyChain, { exDate: '2026-11-24', dividend: 0.5, today: '2026-11-14' });
   assert.equal(none.expiry, null); assert.equal(none.fallback, false);
   const m = buyWriteQuote(monthlyChain, { exDate: '2026-11-24', dividend: 0.5, today: '2026-11-14', fallbackMaxDte: 45 });
@@ -88,4 +89,4 @@ test('buyWriteQuote: monthly fallback when no expiry lies in the DTE range', () 
   assert.equal(buyWriteQuote(weeklyChain, { exDate: '2026-11-24', dividend: 0.5, today: '2026-11-14', fallbackMaxDte: 45 }).fallback, false);
   // nothing within the fallback either
   assert.match(buyWriteQuote(monthlyChain, { exDate: '2026-11-24', dividend: 0.5, today: '2026-11-14', fallbackMaxDte: 20 }).reason, /No expiry 2-20/);
-});
+}));

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizePrefs, normalizeUsage, countRun, barApps, barCandidates, usageOrder, DEFAULT_BAR, THEMES } from '../public/js/prefs-core.js';
+import { normalizePrefs, normalizeUsage, countRun, barApps, barCandidates, usageOrder, DEFAULT_BAR, THEMES, MODES, effectiveMode, themeVars } from '../public/js/prefs-core.js';
 
 const AVAIL = [...DEFAULT_BAR, 'RSL26', 'RSLBT', 'SETTINGS', 'KEYS'];
 
@@ -40,9 +40,9 @@ test('barApps custom: user list and order, unknown codes skipped', () => {
   assert.deepEqual(r, ['RSLBT', 'RSL26', 'HELP']);
 });
 
-test('barCandidates: market-wide functions only, SETTINGS has its own key', () => {
+test('barCandidates: market-wide functions only, SETTINGS included', () => {
   const funcs = { WEI: { id: 'WEI' }, DES: { id: 'DES', needs: true }, SETTINGS: { id: 'SETTINGS' }, RSL26: { id: 'RSL26' } };
-  assert.deepEqual(barCandidates(funcs), ['WEI', 'RSL26']);
+  assert.deepEqual(barCandidates(funcs), ['WEI', 'SETTINGS', 'RSL26']);
 });
 
 test('normalizePrefs: ticker tape mode, default scroll', () => {
@@ -75,4 +75,17 @@ test('gswBasis: Standard EOD (regelkonform), nur "live" als Alternative', () => 
   assert.equal(normalizePrefs({}).gswRange, 'Max');
   assert.equal(normalizePrefs({ gswRange: '3J' }).gswRange, '3J');
   assert.equal(normalizePrefs({ gswRange: '7J' }).gswRange, 'Max');
+});
+
+test('mode: dark default, light grey / white / system; accent per mode', () => {
+  assert.equal(normalizePrefs({}).mode, 'dark');
+  for (const m of Object.keys(MODES)) assert.equal(normalizePrefs({ mode: m }).mode, m);
+  assert.equal(normalizePrefs({ mode: 'pink' }).mode, 'dark');
+  assert.equal(effectiveMode('system', true), 'dark');
+  assert.equal(effectiveMode('system', false), 'light');
+  assert.equal(effectiveMode('white', true), 'white');
+  assert.equal(themeVars('amber', 'dark')['--amber'], '#ffa028');
+  assert.equal(themeVars('amber', 'light')['--amber'], '#b35c00');
+  assert.equal(themeVars('white', 'white')['--amber'], '#24292f');
+  for (const [id, t] of Object.entries(THEMES)) assert.ok(t.lt?.accent && t.lt.bg && t.lt.bg2 && t.lt.dim && t.lt.light, id);
 });

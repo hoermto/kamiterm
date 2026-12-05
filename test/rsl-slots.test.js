@@ -31,12 +31,16 @@ test('skips held names, fills in rank order, only from rank 1..N', () => {
   assert.ok(r.heldSymbols.has('BBB') && r.heldSymbols.has('ZZZ'));
 });
 
-test('holdings in another universe do not count, but are reported', () => {
+test('holdings in another universe do not count, are skipped (next rank moves up) and reported', () => {
   const pos = [{ symbol: 'AAA', universe: 'NDX' }, { symbol: 'CCC' }]; // missing universe → SPX
   const r = buySlotCandidates(rows, pos, { n: 3, universe: 'SPX' });
   assert.equal(r.held, 1);
   assert.deepEqual(r.heldElsewhere.get('AAA'), ['NDX']);
-  assert.deepEqual(r.candidates.map((c) => c.ticker), ['AAA','BBB']);
+  assert.deepEqual(r.candidates.map((c) => c.ticker), ['BBB','DDD']);
+  assert.deepEqual(r.skippedElsewhere, [{ ticker: 'AAA', rank: 1, in: ['NDX'] }]);
+  assert.equal(r.windowEnd, 4);
+  const ma = buySlotCandidates(rows.map((x) => (x.ticker === 'BBB' ? { ...x, maFlag: true } : x)), pos, { n: 3, universe: 'SPX', skipMa: true });
+  assert.deepEqual(ma.candidates.map((c) => c.ticker), ['DDD','EEE'], 'M&A and held elsewhere both skipped');
 });
 
 test('full or over-full book: no candidates', () => {

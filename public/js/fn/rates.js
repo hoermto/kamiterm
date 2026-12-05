@@ -2,6 +2,7 @@
 // statistics, central bank policy rates and futures positioning (Commitments of Traders).
 import { api, esc, num, cls } from "../api.js";
 import { table, kv, sect, tabs, html, lineChart, delayTag } from "../ui.js";
+import { dateLocale } from "../i18n.js";
 
 const css = (n) =>
   getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -21,7 +22,7 @@ const signed = (v) => (fin(v) ? `${v > 0 ? "+" : ""}${num(v, 0)}` : "—");
 const utcDate = (iso) => new Date(`${String(iso).slice(0, 10)}T12:00:00Z`);
 const day = (iso) =>
   iso
-    ? utcDate(iso).toLocaleDateString("en-GB", {
+    ? utcDate(iso).toLocaleDateString(dateLocale(), {
         day: "numeric",
         month: "short",
         year: "numeric",
@@ -29,7 +30,7 @@ const day = (iso) =>
       })
     : "—";
 const shortDay = (iso) =>
-  utcDate(iso).toLocaleDateString("en-GB", {
+  utcDate(iso).toLocaleDateString(dateLocale(), {
     day: "numeric",
     month: "short",
     timeZone: "UTC",
@@ -41,7 +42,7 @@ const period = (iso, freq) =>
       ? day(iso)
       : freq === "Q"
         ? `Q${Math.floor((+iso.slice(5, 7) - 1) / 3) + 1} ${iso.slice(0, 4)}`
-        : utcDate(iso).toLocaleDateString("en-GB", {
+        : utcDate(iso).toLocaleDateString(dateLocale(), {
             month: "short",
             year: "numeric",
             timeZone: "UTC",

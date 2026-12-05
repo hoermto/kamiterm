@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { withLang } from '../lib/i18n.js';
 import { exDivEvents, stats, summarizeExDiv, periodStart, nextExDate, firstOnOrAfter } from '../lib/event-moves.js';
 
 // Daily bars on consecutive days from 2026-01-01; each item [open, close].
@@ -141,7 +142,7 @@ test('buyWriteEvents fixedDte: hold a fixed number of calendar days (monthly exp
 
 import { verdict } from '../lib/event-moves.js';
 
-test('verdict: too little history, not promising, mixed, promising', () => {
+test('verdict: too little history, not promising, mixed, promising', () => withLang('en', () => {
   assert.equal(verdict([1, 2, 3]).level, 'na');
   assert.match(verdict([1, 2, 3]).reason, /3 past ex-dates, at least 8/);
   // average below zero
@@ -159,4 +160,4 @@ test('verdict: too little history, not promising, mixed, promising', () => {
   assert.equal(good.level, 'good'); assert.equal(good.label, 'promising'); assert.equal(good.basis, 'x');
   assert.match(good.reason, /^8 of 10 won, average \+0\.82%, worst -0\.40%$/);
   assert.ok(good.t > 1.5);
-});
+}));

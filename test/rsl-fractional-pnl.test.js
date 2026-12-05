@@ -140,9 +140,42 @@ test('EU universes: HDAX replaces DAX tab, STOXX 600 added, research defaults', 
 
 test('shortcut overview covers every key handled in app.js', () => {
   const keys = SHORTCUTS.map((s) => s[1]).join(' | ');
-  for (const k of ['Enter', '/', 'Tab', 'Esc', '◂', 'Strg/Cmd + 1 … 4', 'F1', '?', 'F2', 'F8', 'F9', 'F10', 'F11']) assert.ok(keys.includes(k), k);
+  for (const k of ['Enter', '/', 'Tab', 'Esc', '◂', 'Ctrl/Cmd + 1 … 4', 'F1', '?', 'F2', 'F8', 'F9', 'F10', 'F11']) assert.ok(keys.includes(k), k);
   const app = fs.readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
   for (const k of ['"Escape"', '"ArrowDown"', '"Tab"', '"Enter"', '"F1"', '"/"', '"?"']) assert.ok(app.includes(k), k);
   assert.equal(isTyping({ tagName: 'input' }), true);
   assert.equal(isTyping({ tagName: 'DIV' }), false);
+});
+
+test('Teilverkauf: Kaufgebühr nur einmal (beim offenen Rest), Tabelle und Equity gleich', async () => {
+  const { pnlRow, pnlTotals } = await import('../public/js/fn/rsl-pnl.js');
+  const { buildEquity } = await import('../lib/fn/rslpnl.js');
+  const rest = { id: 'a', symbol: 'X', universe: 'SPX', buyDate: '2026-01-05', buyPrice: 100, qty: 6, status: 'open', lastClose: 110 };
+  const part = { ...rest, id: 'b', qty: 4, status: 'closed', closedDate: '2026-01-07', sellPrice: 110, partialOf: 'a' };
+  assert.equal(pnlRow(part).pnlAbs, 39, 'nur Verkaufsgebühr');
+  assert.equal(pnlRow(rest).pnlAbs, 59);
+  assert.equal(pnlTotals([rest, part]).byCur.USD.total, 98, 'zwei Orders = zwei Gebühren');
+  const t = (d) => Date.parse(d + 'T00:00:00Z') / 1000;
+  const bars = ['2026-01-05', '2026-01-06', '2026-01-07', '2026-01-08'].map((d) => ({ time: t(d), close: 110 }));
+  const eq = buildEquity({ positions: [rest, part], seriesBy: new Map([['X', bars]]), benchBars: bars, today: t('2026-01-08') });
+  assert.equal(eq.pnl, 98);
+});
+
+test('rslAccount + planBuys: Einlage, Zinseszins, Budget = min(Equity/N, Cash)', async () => {
+  const { rslAccount, planBuys } = await import('../public/js/fn/rsl-pnl.js');
+  const pos = [
+    { symbol: 'A', universe: 'SPX', buyPrice: 100, qty: 20, status: 'closed', closedDate: '2026-02-01', sellPrice: 150 }, // +1000 − 2
+    { symbol: 'B', universe: 'SPX', buyPrice: 50, qty: 40, status: 'open', lastClose: 60 },
+    { symbol: 'C', universe: 'HDAX', buyPrice: 10, qty: 1, status: 'open', lastClose: 10 },
+  ];
+  const a = rslAccount(pos, { deposit: 5000, fee: 1, universe: 'SPX' });
+  assert.equal(a.cash, 5000 - 2001 + 2999 - 2001); // 3997
+  assert.equal(a.openValue, 2400);
+  assert.equal(a.equity, 6397);
+  assert.equal(rslAccount(pos, { universe: 'SPX' }), null, 'ohne Einlage kein Konto');
+  const p = planBuys([{ ticker: 'X', price: 100 }, { ticker: 'Y', price: 30 }, { ticker: 'Z', price: 10 }], { cash: a.cash, equity: a.equity, n: 3, fee: 1 });
+  assert.equal(Math.round(p.cap * 100) / 100, 2132.33);
+  assert.deepEqual(p.buys.map((b) => b.qty), [21.3133, 62.1223, 0]); // zweiter Kauf: Rest-Cash 1864,67 < Cap
+  assert.ok(p.cashLeft >= 0 && p.cashLeft < 1);
+  assert.deepEqual(planBuys([{ ticker: 'X', price: 100 }], { cash: 1000, equity: 1000, n: 1, fee: 1, fractional: false }).buys[0].qty, 9);
 });

@@ -4,6 +4,7 @@
 import { api, esc, px, pct, chg, cls } from "../api.js";
 import { table, sect, html, delayTag } from "../ui.js";
 import { toSecurity, bbgCode, yahooSymbol, lookupList } from "../securities.js";
+import { dateLocale } from "../i18n.js";
 
 export const DEFAULT_WATCH = [
   "SPX INDEX",
@@ -404,7 +405,7 @@ export const alertText = (a) =>
   a.message || `${a.symbol} ${OP_WORDS[a.op] || a.op} ${a.right}`;
 const when = (t) =>
   t
-    ? new Date(t).toLocaleString("en-GB", {
+    ? new Date(t).toLocaleString(dateLocale(), {
         day: "numeric",
         month: "short",
         hour: "2-digit",
@@ -522,7 +523,7 @@ export default [
   {
     id: "W",
     name: "Watchlist monitor",
-    help: "Auto-Watchlist W:HOLD (auch W HOLD oder Reiter W:HOLD): alle aktuell gehaltenen Symbole aus RSL-Buch, GSW-Buch und PORT, live berechnet, Spalte Quelle, nicht editierbar; jede Buchung zieht automatisch nach. FVSCAN W:HOLD scannt sie.",
+    help: "Auto watchlist W:HOLD (also W HOLD or the W:HOLD tab): every symbol held right now in the RSL book, the GSW book and PORT, worked out live, with a source column, not editable; every booking updates it. FVSCAN W:HOLD scans it.",
     group: "Workspace",
     source:
       "Yahoo Finance prices (some exchanges delayed 15 minutes), crypto live from Binance. Your list is saved on this computer",

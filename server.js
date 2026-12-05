@@ -32,6 +32,7 @@ import { windowWatch } from "./lib/window-watch.js";
 import { registerIndicator } from "./public/lib/indicators.js";
 import { conditionFn } from "./public/lib/backtest.js";
 import { relaunchForProxy, proxyNote } from "./lib/proxy.js";
+import { withLang, t } from "./lib/i18n.js";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, "public");
@@ -82,10 +83,10 @@ async function readBody(req, limit = 2e6) {
   try {
     body = JSON.parse(text);
   } catch {
-    throw httpError(400, "The request body isn't valid JSON");
+    throw httpError(400, t("The request body isn't valid JSON"));
   }
   if (!body || typeof body !== "object" || Array.isArray(body))
-    throw httpError(400, "The request body must be a JSON object");
+    throw httpError(400, t("The request body must be a JSON object"));
   return body;
 }
 
@@ -373,7 +374,7 @@ export const APP_VERSION = ${JSON.stringify(VERSION)};
         const tool = body.tool || q.tool;
         if (!tool) throw httpError(400, "tool required");
         if (tool === notifyConfig.TOOL) { // geprüft speichern, Geheimnisse leer = behalten
-          if (body.reset) throw httpError(400, "NOTIFY: über SETTINGS › Benachrichtigungen leeren");
+          if (body.reset) throw httpError(400, t("NOTIFY: clear it under SETTINGS › Notifications"));
           const saved = notifyConfig.saveConfig(body.settings || body.patch || body); broadcastCount(); return send(res, 200, { ok: true, settings: saved, defaults: {} });
         }
         if (body.reset) return send(res, 200, { ok: true, settings: toolSettings.resetTool(tool), defaults: toolSettings.TOOL_DEFAULTS[tool] || {} });
@@ -388,7 +389,7 @@ export const APP_VERSION = ${JSON.stringify(VERSION)};
         const id = q.id || (p.startsWith("/api/rsl-eval/job/") ? p.slice("/api/rsl-eval/job/".length) : null);
         if (id) {
           const job = rslEvalJobs.readJob(id);
-          if (!job) throw httpError(404, "job not found");
+          if (!job) throw httpError(404, t("job not found"));
           const result = job.status === "done" ? rslEvalJobs.loadJobResult(id) : null;
           return send(res, 200, { job, result: result ? { stats: result.stats, yearly: result.yearly, tradeLogRows: result.tradeLog?.length, equityPoints: result.equity?.length } : null, backtest: q.full === "1" ? result : undefined });
         }
@@ -504,9 +505,9 @@ export const APP_VERSION = ${JSON.stringify(VERSION)};
     }
     if (p === "/api/notify/test" && req.method === "POST") {
       const { channel } = await readBody(req);
-      const text = `Testnachricht vom Amber Terminal (${os.hostname()}, ${new Date().toLocaleString("de-DE")}).`;
+      const text = notify.testText(os.hostname());
       try {
-        if (channel === "mail") return send(res, 200, { ok: true, ...(await notify.sendMail("Amber Terminal · Test", text)) });
+        if (channel === "mail") return send(res, 200, { ok: true, ...(await notify.sendMail(`${notify.appName()} · Test`, text)) });
         if (channel === "telegram") return send(res, 200, { ok: true, ...(await notify.sendTelegram(text)) });
       } catch (e) { throw httpError(502, e.message); }
       throw httpError(400, 'channel: "mail" oder "telegram"');
@@ -514,13 +515,13 @@ export const APP_VERSION = ${JSON.stringify(VERSION)};
     if (p === "/api/webhook-test" && req.method === "POST") {
       const { url: hook } = await readBody(req);
       if (!/^https?:\/\/[^\s]+$/i.test(String(hook || "")))
-        throw httpError(400, "Webhook must be an http(s) URL");
+        throw httpError(400, t("Webhook must be an http(s) URL"));
       const r = await fetch(hook, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          text: "Amber Terminal test alert",
-          content: "Amber Terminal test alert",
+          text: `${notify.appName()} test alert`,
+          content: `${notify.appName()} test alert`,
         }),
         signal: AbortSignal.timeout(10000),
       });
@@ -570,7 +571,7 @@ export const APP_VERSION = ${JSON.stringify(VERSION)};
     // packages and starts the new version on the same port; the page reloads once /api/health shows a new pid.
     // Log: data/update.log.
     if (p === "/api/update/install" && req.method === "POST") {
-      if (updateInstalling) return send(res, 409, { error: "The update is already being installed." });
+      if (updateInstalling) return send(res, 409, { error: t("The update is already being installed.") });
       updateStatus = await updater.check();
       broadcast("update", updateStatus);
       if (updateStatus.state !== "available")
@@ -688,8 +689,11 @@ export const APP_VERSION = ${JSON.stringify(VERSION)};
       if (req.method === "POST") {
         const body = await readBody(req);
         const action = String(body.action || body.op || "").toUpperCase();
-        // ADD|BUY, EDIT (id), SELL, DELETE, REOPEN
+        // ADD|BUY, EDIT (id), SELL, DELETE, REOPEN; HDAX/SXXP mit priceCur=LOCAL: Preis in EUR umrechnen
+        const { localPricesToEur } = await import("./lib/fn/grokki-eu.js");
+        const fxNotes = await localPricesToEur(body, rslWatch.loadBook());
         const r = rslWatch.applyAction(action, body);
+        if (fxNotes.length && r.message) r.message += ` · ${fxNotes.join(" · ")}`;
         const book = rslWatch.loadBook();
         return send(res, 200, {
           ...r,
@@ -727,17 +731,17 @@ export const APP_VERSION = ${JSON.stringify(VERSION)};
       }
       if (p === "/api/gsw/profiles/activate" && req.method === "POST") { const body = await readBody(req); return send(res, 200, gsw.profiles.activateProfile(String(body.id || ""))); }
       if (p === "/api/gsw/profiles/delete" && req.method === "POST") { const body = await readBody(req); return send(res, 200, gsw.profiles.deleteProfile(String(body.id || ""))); }
-      return send(res, 404, { error: "Unknown GSW endpoint" });
+      return send(res, 404, { error: t("Unknown GSW endpoint") });
     }
     // Terminal functions: /api/fn/<name> runs lib/fn/<name>.js, one file per data source.
 
     const fm = /^\/api\/fn\/([a-z0-9-]{1,40})$/.exec(p);
     if (fm) {
       const mod = await loadFn(fm[1]);
-      if (!mod) throw httpError(404, `No terminal function called ${fm[1]}`);
+      if (!mod) throw httpError(404, t("No terminal function called {fn}", { fn: fm[1] }));
       return send(res, 200, await mod.default(q));
     }
-    return send(res, 404, { error: "Unknown endpoint" });
+    return send(res, 404, { error: t("Unknown endpoint") });
   } catch (e) {
     // Upstream failures are a bad gateway, whatever status the provider used.
     const code = e.upstream ? 502 : e.status >= 400 && e.status < 600 ? e.status : 500;
@@ -779,7 +783,8 @@ export function start(port = START_PORT, tries = 20) {
   if (port && BAD_PORTS.has(port)) return start(port + 1, tries);
   return new Promise((resolve, reject) => {
     const server = http.createServer((req, res) => {
-      handle(req, res).catch((e) => {
+      // Language of the texts in this answer: header x-lang from the browser (public/js/api.js), else the setting.
+      withLang(req.headers["x-lang"], () => handle(req, res)).catch((e) => {
         if (!res.headersSent) send(res, 500, { error: e.message });
       });
     });

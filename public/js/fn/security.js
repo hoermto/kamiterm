@@ -1,9 +1,10 @@
 // Screens about one security: description, financials, news, price chart (with studies), intraday chart,
 // price history.
 import { api, esc, px, pct, chg, cls, big, num, date, ago } from "../api.js";
-import { table, kv, sect, tabs, html, delayTag } from "../ui.js";
+import { table, kv, sect, tabs, html, delayTag, seriesMarkers } from "../ui.js";
 import { ohlcChart, RANGES } from "../ohlc-chart.js";
 import { parseGpOverlay } from "../gp-overlay.js";
+import { dateLocale, t } from "../i18n.js";
 
 function isoOfBar(t) {
   return new Date(t * 1000).toISOString().slice(0, 10);
@@ -68,7 +69,7 @@ function applyGpOverlay(series, overlay, bars) {
       title: s.label || "Stop",
     });
   }
-  if (marks.length) window.LightweightCharts.createSeriesMarkers?.(series, marks.sort((a, b) => a.time - b.time));
+  if (marks.length) seriesMarkers(series, marks.sort((a, b) => a.time - b.time));
 }
 
 // GP / GIP: the shared OHLC chart (ohlc-chart.js) filling the panel, with the BUY=/STOP= overlay from the command.
@@ -141,6 +142,10 @@ export default [
         if (e.target.dataset.c) ctx.go(e.target.dataset.c);
       };
       ctx.setSource(d.source);
+      // The GP chart (same component: ranges, candles/line, studies, LIVE, watermark) as a section below the profile.
+      const chartHost = html(`<div class="des-chart"></div>`);
+      ctx.el.append(sect(t("Price chart")), chartHost);
+      ohlcChart(ctx, chartHost, { range: "1Y", height: 380 }).catch(() => {});
     },
   },
   {
@@ -153,7 +158,7 @@ export default [
       // Times in New York, where the US extended sessions run, so 4:00 to 9:30 and 16:00 to 20:00 read as such.
       const at = (t) =>
         t
-          ? new Date(t * 1000).toLocaleString("en-GB", {
+          ? new Date(t * 1000).toLocaleString(dateLocale(), {
               timeZone: "America/New_York",
               weekday: "short",
               hour: "2-digit",
@@ -298,7 +303,7 @@ export default [
     name: "Price graph",
     group: "Charts",
     needs: true,
-    help: "Linien per BUY=150.20@2026-11-09 STOP=120.16 TRAIL=20 SRC=RSL (auch CHART/GRAPH/PRICE); geschlossene Position zusätzlich SELL=171.50@2026-12-01 (Marker V). Mehrere Lots kommagetrennt; Datum hinter @ ist optional. Ohne diese Parameter keine Overlay-Linien — GP sucht nicht selbst in den Holdings.",
+    help: "Lines with BUY=150.20@2026-11-09 STOP=120.16 TRAIL=20 SRC=RSL (also CHART/GRAPH/PRICE); a closed position adds SELL=171.50@2026-12-01 (marker V). Several lots comma-separated; the date after @ is optional. Without these parameters no overlay lines — GP does not look into the holdings itself.",
     source:
       "Exchange and Yahoo price history (crypto live, stocks may be delayed). Optional overlays: BUY=/STOP=/TRAIL=/SRC= on the command (see HELP).",
     render: (ctx) =>

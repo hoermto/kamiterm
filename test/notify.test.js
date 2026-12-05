@@ -208,3 +208,23 @@ test('Startskripte: deps.js erkennt fehlende/veraltete Abhängigkeiten', () => {
   assert.match(depsState(d).why, /neuer/);
   assert.equal(depsState().need, false, 'Projekt selbst ist installiert');
 });
+
+test('Mail trägt den eingestellten Namen (SETTINGS › UI › Name), Standard Amber Terminal', async () => {
+  const store = await import('../lib/store.js');
+  const cfg = cfgMod.loadConfig(); // von den Tests oben eingerichtet: Mail für gsw
+  const sent = [];
+  const nm = { createTransport: () => ({ sendMail: async (m) => { sent.push(m); return { messageId: '<1>', accepted: [] }; } }) };
+  const prev = store.read('state', {});
+  try {
+    store.write('state', { ...prev, amberPrefs: { ...(prev.amberPrefs || {}), name: 'Grokki' } });
+    assert.equal(notify.appName(), 'Grokki Terminal');
+    assert.match(notify.testText('host'), /Grokki Terminal/);
+    {
+      await notify.deliver({ kind: 'gsw', title: 'T', text: 'x' }, { cfg, nodemailer: nm });
+      assert.equal(sent[0].subject, 'Grokki Terminal · T');
+      assert.match(sent[0].text, /— Grokki Terminal \(/);
+    }
+    store.write('state', { ...prev, amberPrefs: { ...(prev.amberPrefs || {}), name: 'AMBER' } });
+    assert.equal(notify.appName(), 'Amber Terminal');
+  } finally { store.write('state', prev); }
+});

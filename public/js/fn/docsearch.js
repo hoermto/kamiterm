@@ -1,6 +1,7 @@
 // DS: full-text search of SEC filings. SURP: US economic surprises and how the market took them.
 import { api, esc, num, pct, cls } from "../api.js";
 import { table, kv, sect, tabs, html } from "../ui.js";
+import { dateLocale } from "../i18n.js";
 
 const FORM_TABS = ["ALL", "10-K", "10-Q", "8-K"];
 const RANGE_TABS = { "30 days": "30D", "1 year": "1Y", "5 years": "5Y" };
@@ -14,7 +15,7 @@ const clip = (n) => (v) => {
 };
 const day = (d) =>
   d
-    ? new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", {
+    ? new Date(`${d}T12:00:00Z`).toLocaleDateString(dateLocale(), {
         day: "numeric",
         month: "short",
         year: "numeric",

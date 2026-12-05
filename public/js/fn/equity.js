@@ -3,10 +3,11 @@
 // earnings estimates (EE) and analyst ratings (ANR). The maths runs on the server (lib/fn/eq-*.js, eqs.js,
 // dvd.js, ee.js, anr.js), so the numbers the tests check are the numbers on screen.
 import { api, esc, px, pct, cls, big, num, date } from "../api.js";
-import { table, kv, sect, tabs, html, lineChart, delayTag } from "../ui.js";
+import { table, kv, sect, tabs, html, lineChart, delayTag, seriesMarkers } from "../ui.js";
 import { ohlcChart } from "../ohlc-chart.js";
 import { toSecurity, parseOption, YELLOW } from "../securities.js";
 import { verdictHtml } from "./events.js";
+import { locale, t } from "../i18n.js";
 
 // Six line colours that read on black and don't look like the green and red of up and down.
 export const PALETTE = [
@@ -24,7 +25,7 @@ const usd = (v, d = 2) =>
   finite(v) ? `${v < 0 ? "-" : ""}$${num(Math.abs(v), d)}` : "—";
 const usdChg = (v) =>
   finite(v) ? `${v > 0 ? "+" : v < 0 ? "-" : ""}$${num(Math.abs(v), 2)}` : "—";
-const perc1 = (v) => (finite(v) ? `${v.toFixed(1)}%` : "—");
+const perc1 = (v) => (finite(v) ? `${num(v, 1)}%` : "—");
 const setCmd = (ctx, c) => ctx.setCmd?.(c);
 // Dividend amounts: cents unless the payment has fractions of a cent.
 const divAmt = (v) => usd(v, finite(v) && Math.abs(v * 100 - Math.round(v * 100)) > 1e-9 ? 4 : 2);
@@ -219,7 +220,7 @@ async function renderEqs(ctx) {
       `<button type="submit">Screen</button><button type="button" data-reset>Clear</button>`;
     const sortName =
       EQS_COLS.find((c) => c.key === filters.sort)?.label || filters.sort;
-    info.textContent = `${d.total.toLocaleString("en-US")} of ${d.universe.toLocaleString("en-US")} US stocks match.${d.total > d.rows.length ? ` Showing the first ${d.rows.length}.` : ""} Sorted by ${sortName}, ${filters.dir === "asc" ? "lowest" : "highest"} first. Click a heading to sort, a row to open DES.`;
+    info.textContent = `${d.total.toLocaleString(locale())} of ${d.universe.toLocaleString(locale())} US stocks match.${d.total > d.rows.length ? ` Showing the first ${d.rows.length}.` : ""} Sorted by ${sortName}, ${filters.dir === "asc" ? "lowest" : "highest"} first. Click a heading to sort, a row to open DES.`;
     body.innerHTML = "";
     const t = table(d.rows, EQS_COLS, {
       onRow: (r) => ctx.go(`${r.ticker} US EQUITY DES`),
@@ -635,7 +636,7 @@ async function renderPort(ctx) {
   const openImport = () => {
     box.innerHTML = "";
     const f = html(
-      `<div style="border:1px solid var(--line);padding:6px;margin-bottom:8px"><div class="hint">Paste the positions export from your broker (Schwab, Fidelity, Interactive Brokers, Vanguard and most others), or choose the file. It needs a symbol column and a quantity column; an average cost or cost basis column gives you P&amp;L.</div><textarea spellcheck="false" style="width:100%;height:120px;margin:6px 0;background:#0d0d0d;color:var(--white);border:1px solid #333;font:12px var(--mono)"></textarea><div class="wform"><input type="file" accept=".csv,.txt,text/csv"><button type="button" data-read>Read it</button><button type="button" data-close>Cancel</button></div><div data-preview></div></div>`,
+      `<div style="border:1px solid var(--line);padding:6px;margin-bottom:8px"><div class="hint">Paste the positions export from your broker (Schwab, Fidelity, Interactive Brokers, Vanguard and most others), or choose the file. It needs a symbol column and a quantity column; an average cost or cost basis column gives you P&amp;L.</div><textarea spellcheck="false" style="width:100%;height:120px;margin:6px 0;background:var(--input);color:var(--white);border:1px solid #333;font:12px var(--mono)"></textarea><div class="wform"><input type="file" accept=".csv,.txt,text/csv"><button type="button" data-read>Read it</button><button type="button" data-close>Cancel</button></div><div data-preview></div></div>`,
     );
     box.append(f);
     const ta = f.querySelector("textarea");
@@ -748,7 +749,7 @@ async function renderDvd(ctx) {
     sect("History"),
     d.history.length
       ? table(d.history, [
-          { key: "exDate", label: "Ex-date", left: true, lbl: true },
+          { key: "exDate", label: t("Ex-date"), left: true, lbl: true },
           { key: "amount", label: "Amount", fmt: divAmt },
           { key: "type", label: "Type", left: true },
           { key: "declared", label: "Declared", left: true },
@@ -807,9 +808,9 @@ function dmovChart(ctx, d, period, host) {
     }
     const q = d.buyWrite?.quote;
     const lastIso = isoOf(bars.at(-1).time);
-    if (q?.entryDate && q.entryDate <= lastIso) marks.push({ time: barOn(q.entryDate).time, position: "aboveBar", color: css("--up"), shape: "arrowDown", text: "entry" });
+    if (q?.entryDate && q.entryDate <= lastIso) marks.push({ time: barOn(q.entryDate).time, position: "aboveBar", color: css("--up"), shape: "arrowDown", text: t("entry") });
     marks.sort((a, b) => a.time - b.time);
-    window.LightweightCharts.createSeriesMarkers?.(series, marks);
+    seriesMarkers(series, marks);
   };
   // A new period redraws the screen in place: the previous chart (and its LIVE timer) goes first.
   ctx.dmovChart?.then((c) => c?.remove());
@@ -821,7 +822,7 @@ function dmovChart(ctx, d, period, host) {
     defaultStudies: [],
     height: 300,
     decorate,
-  }).catch((e) => { host.replaceChildren(html(`<p class="hint">No price chart available: ${esc(e.message)}</p>`)); return null; });
+  }).catch((e) => { host.replaceChildren(html(`<p class="hint">${esc(t("No price chart available: {msg}", { msg: e.message }))}</p>`)); return null; });
   return ctx.dmovChart;
 }
 const dmovCmd = (ctx, period, o) =>
@@ -839,86 +840,86 @@ async function renderDmov(ctx, period, opts) {
   const last = d.events?.[0];
   const nx = d.next;
   const nextTxt = nx
-    ? `${esc(nx.date)} <span class="dim">${nx.estimated ? (nx.overdue ? `expected, not announced yet (usually every ${nx.gapDays} days)` : `expected (usually every ${nx.gapDays} days)`) : "announced"}${nx.amount != null ? ` · ${esc(div(nx.amount))}` : ""}</span>`
-    : `<span class="dim">none expected</span>`;
+    ? `${esc(nx.date)} <span class="dim">${nx.estimated ? (nx.overdue ? t("expected, not announced yet (usually every {n} days)", { n: nx.gapDays }) : t("expected (usually every {n} days)", { n: nx.gapDays })) : t("announced")}${nx.amount != null ? ` · ${esc(div(nx.amount))}` : ""}</span>`
+    : `<span class="dim">${t("none expected")}</span>`;
   ctx.el.append(
-    html(`<div style="font-size:15px;margin-bottom:6px">Next ex-date <b class="amber">${nextTxt}</b>${last ? `  <span class="dim">· last</span> ${esc(div(last.amount))} <span class="dim">on ${esc(last.exDate)} (${last.yieldPct.toFixed(2)}% of the price)</span>` : ""}${d.buyWrite?.verdict ? `  <span class="dim">· buy-write entry</span> <b>${verdictHtml(d.buyWrite.verdict.level, d.buyWrite.verdict.label, `${d.buyWrite.verdict.reason} (${d.buyWrite.verdict.basis})`)}</b>` : ""}</div>`),
+    html(`<div style="font-size:15px;margin-bottom:6px">${t("Next ex-date")} <b class="amber">${nextTxt}</b>${last ? `  <span class="dim">· ${t("last")}</span> ${esc(div(last.amount))} <span class="dim">${t("on {date} ({pct}% of the price)", { date: esc(last.exDate), pct: num(last.yieldPct, 2) })}</span>` : ""}${d.buyWrite?.verdict ? `  <span class="dim">· ${t("buy-write entry")}</span> <b>${verdictHtml(d.buyWrite.verdict.level, d.buyWrite.verdict.label, `${d.buyWrite.verdict.reason} (${d.buyWrite.verdict.basis})`)}</b>` : ""}</div>`),
     tabs(DMOV_PERIODS, d.period, (p) => {
       setCmd(ctx, dmovCmd(ctx, p, opts));
       renderDmov(ctx, p, opts);
     }),
   );
   const chartHost = html(`<div style="margin:4px 0 8px"></div>`);
-  const full = html(`<button class="tab" title="Open the full price chart (GP) for ${esc(d.symbol)}">Full chart (GP)</button>`);
+  const full = html(`<button class="tab" title="${esc(t("Open the full price chart (GP) for {sym}", { sym: d.symbol }))}">${t("Full chart (GP)")}</button>`);
   full.onclick = () => ctx.go(`${ctx.sec.id} GP`);
   ctx.el.append(
-    html(`<div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span class="dim">Daily price over ${esc(d.period)}, ex-dates marked with the dividend</span></div>`),
+    html(`<div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span class="dim">${esc(t("Daily price over {p}, ex-dates marked with the dividend", { p: d.period }))}</span></div>`),
     chartHost,
   );
   ctx.el.lastElementChild.previousElementSibling.append(full);
   dmovChart(ctx, d, d.period, chartHost);
   const s = d.summary;
   if (!s || !s.n) {
-    ctx.el.append(html(`<p class="hint">${esc(d.note || `No ex-dates with price data in this period. Try a longer one.`)}</p>`));
+    ctx.el.append(html(`<p class="hint">${esc(d.note || t("No ex-dates with price data in this period. Try a longer one."))}</p>`));
     ctx.setSource(d.source);
     return;
   }
   const [w1, w2, w3] = d.horizons;
   const rows = [
-    { what: `Run-up, ${d.preDays} days before`, st: s.runUp },
-    { what: "Ex-day open (gap)", st: s.gap },
-    { what: "Ex-day close", st: s.exDay, am: s.exDayAmt },
-    { what: "+1 week", st: s.after[w1].price, am: s.after[w1].amt },
-    { what: "+2 weeks", st: s.after[w2].price, am: s.after[w2].amt },
-    { what: "+3 weeks", st: s.after[w3].price, am: s.after[w3].amt },
-    { what: "+1 week incl. dividend", st: s.after[w1].total },
-    { what: "+3 weeks incl. dividend", st: s.after[w3].total },
+    { what: t("Run-up, {n} days before", { n: d.preDays }), st: s.runUp },
+    { what: t("Ex-day open (gap)"), st: s.gap },
+    { what: t("Ex-day close"), st: s.exDay, am: s.exDayAmt },
+    { what: t("+1 week"), st: s.after[w1].price, am: s.after[w1].amt },
+    { what: t("+2 weeks"), st: s.after[w2].price, am: s.after[w2].amt },
+    { what: t("+3 weeks"), st: s.after[w3].price, am: s.after[w3].amt },
+    { what: t("+1 week incl. dividend"), st: s.after[w1].total },
+    { what: t("+3 weeks incl. dividend"), st: s.after[w3].total },
   ];
   const r = s.recovery;
   const smallDiv = finite(s.yieldPct.median) && s.yieldPct.median < 0.3;
   ctx.el.append(
-    sect(`Moves around the ex-date: ${s.n} ex-dates, ${s.from} to ${s.to}`),
+    sect(t("Moves around the ex-date: {n} ex-dates, {from} to {to}", { n: s.n, from: s.from, to: s.to })),
     table(rows, [
-      { key: "what", label: "From the close before the ex-date", left: true, lbl: true },
-      { key: (x) => x.st.avg, label: "Average", fmt: p1, cls },
+      { key: "what", label: t("From the close before the ex-date"), left: true, lbl: true },
+      { key: (x) => x.st.avg, label: t("Average"), fmt: p1, cls },
       { key: (x) => x.st.median, label: "Median", fmt: p1, cls },
-      { key: (x) => x.st.max, label: "Best", fmt: p1, cls },
-      { key: (x) => x.st.min, label: "Worst", fmt: p1, cls },
-      { key: (x) => x.st.sd, label: "1 SD", fmt: (v) => (finite(v) ? `±${v.toFixed(2)}%` : "—"), title: "Standard deviation of the moves" },
-      { key: (x) => x.st.upPct, label: "Up", fmt: perc1, title: "Share of ex-dates with a gain" },
-      { key: (x) => x.am?.avg, label: `Average\n${cur}`, fmt: (v) => amt(v), cls },
+      { key: (x) => x.st.max, label: t("Best"), fmt: p1, cls },
+      { key: (x) => x.st.min, label: t("Worst"), fmt: p1, cls },
+      { key: (x) => x.st.sd, label: t("1 SD"), fmt: (v) => (finite(v) ? `±${num(v, 2)}%` : "—"), title: t("Standard deviation of the moves") },
+      { key: (x) => x.st.upPct, label: t("Up"), fmt: perc1, title: t("Share of ex-dates with a gain") },
+      { key: (x) => x.am?.avg, label: `${t("Average")}\n${cur}`, fmt: (v) => amt(v), cls },
     ]),
     kv([
-      ["Ex-day drop ÷ dividend", finite(s.dropVsDiv.median) ? `median ${s.dropVsDiv.median.toFixed(2)} · average ${s.dropVsDiv.avg.toFixed(2)}  (1 = fell by exactly the dividend)` : "—"],
-      ["Dividend per payment", finite(s.yieldPct.median) ? `median ${s.yieldPct.median.toFixed(2)}% of the price` : "—"],
-      ["Back at the close before", r.n ? `${r.recovered} of ${r.n} (${perc1(r.pct)}) within ${d.recoverMax} trading days, before the next ex-date${r.days.n ? ` · median ${r.days.median} days, longest ${r.days.max}` : ""}${r.open ? ` · ${r.open} still open` : ""}` : "—"],
+      [t("Ex-day drop ÷ dividend"), finite(s.dropVsDiv.median) ? t("median {m} · average {a}  (1 = fell by exactly the dividend)", { m: num(s.dropVsDiv.median, 2), a: num(s.dropVsDiv.avg, 2) }) : "—"],
+      [t("Dividend per payment"), finite(s.yieldPct.median) ? t("median {m}% of the price", { m: num(s.yieldPct.median, 2) }) : "—"],
+      [t("Back at the close before"), r.n ? `${t("{k} of {n} ({p}) within {d} trading days, before the next ex-date", { k: r.recovered, n: r.n, p: perc1(r.pct), d: d.recoverMax })}${r.days.n ? ` · ${t("median {m} days, longest {x}", { m: r.days.median, x: r.days.max })}` : ""}${r.open ? ` · ${t("{n} still open", { n: r.open })}` : ""}` : "—"],
     ]),
   );
   if (smallDiv)
-    ctx.el.append(hint("The dividend is small against the stock's normal daily moves, so the ex-day drop ÷ dividend is mostly noise. The moves themselves still count."));
-  const recTxt = (e) => (e.recoveryDays != null ? (e.recoveryDays === 0 ? "ex-day" : `${e.recoveryDays} d`) : e.recoveryOpen ? "not yet" : "no");
+    ctx.el.append(hint(t("The dividend is small against the stock's normal daily moves, so the ex-day drop ÷ dividend is mostly noise. The moves themselves still count.")));
+  const recTxt = (e) => (e.recoveryDays != null ? (e.recoveryDays === 0 ? t("ex-day") : t("{n} d", { n: e.recoveryDays })) : e.recoveryOpen ? t("not yet") : t("no"));
   ctx.el.append(
-    sect("Each ex-date"),
+    sect(t("Each ex-date")),
     table(d.events, [
-      { key: "exDate", label: "Ex-date", left: true, lbl: true },
-      { key: "amount", label: "Dividend", fmt: div },
-      { key: "yieldPct", label: "Yield", fmt: (v) => `${v.toFixed(2)}%`, title: "Dividend over the close before the ex-date" },
-      { key: "runUpPct", label: `Run-up\n${d.preDays} d`, fmt: p1, cls },
-      { key: "exDayPct", label: "Ex-day", fmt: p1, cls },
-      { key: "dropVsDiv", label: "Drop ÷\ndividend", fmt: (v) => (finite(v) ? v.toFixed(2) : "—") },
-      { key: (e) => e.after[w1]?.pricePct, label: "+1 week", fmt: p1, cls },
-      { key: (e) => e.after[w2]?.pricePct, label: "+2 weeks", fmt: p1, cls },
-      { key: (e) => e.after[w3]?.pricePct, label: "+3 weeks", fmt: p1, cls },
-      { key: recTxt, label: "Back at\nclose before", title: "Trading days after the ex-day until a close at or above the close before the ex-date (no = not before the next ex-date or within the limit)" },
+      { key: "exDate", label: t("Ex-date"), left: true, lbl: true },
+      { key: "amount", label: t("Dividend"), fmt: div },
+      { key: "yieldPct", label: t("Yield"), fmt: (v) => `${num(v, 2)}%`, title: t("Dividend over the close before the ex-date") },
+      { key: "runUpPct", label: `${t("Run-up")}\n${t("{n} d", { n: d.preDays })}`, fmt: p1, cls },
+      { key: "exDayPct", label: t("Ex-day"), fmt: p1, cls },
+      { key: "dropVsDiv", label: t("Drop ÷\ndividend"), fmt: (v) => (finite(v) ? num(v, 2) : "—") },
+      { key: (e) => e.after[w1]?.pricePct, label: t("+1 week"), fmt: p1, cls },
+      { key: (e) => e.after[w2]?.pricePct, label: t("+2 weeks"), fmt: p1, cls },
+      { key: (e) => e.after[w3]?.pricePct, label: t("+3 weeks"), fmt: p1, cls },
+      { key: recTxt, label: t("Back at\nclose before"), title: t("Trading days after the ex-day until a close at or above the close before the ex-date (no = not before the next ex-date or within the limit)") },
     ]),
-    hint(`All moves are measured from the close of the last trading day before the ex-date, the last day the price still included the dividend. A week is ${w1} trading days. Prices and dividends are split-adjusted, not dividend-adjusted. See also <a href="#" data-c="DVD">DVD</a> for the dividend history.`),
+    hint(t('All moves are measured from the close of the last trading day before the ex-date, the last day the price still included the dividend. A week is {n} trading days. Prices and dividends are split-adjusted, not dividend-adjusted. See also <a href="#" data-c="DVD">DVD</a> for the dividend history.', { n: w1 })),
   );
   ctx.el.querySelector('a[data-c="DVD"]').onclick = (e) => {
     e.preventDefault();
     ctx.go("DVD");
   };
   if (d.buyWrite) renderDmovBuyWrite(ctx, d, opts, { p1, amt, div });
-  ctx.setSource(d.source + (d.buyWrite?.quote?.source ? ` Calls: ${d.buyWrite.quote.source}.` : ""));
+  ctx.setSource(d.source + (d.buyWrite?.quote?.source ? ` ${t("Calls")}: ${d.buyWrite.quote.source}.` : ""));
 }
 
 // Buy-write over the ex-date: buy N trading days before, sell the first call above the price on the first
@@ -927,9 +928,9 @@ function renderDmovBuyWrite(ctx, d, opts, { p1, div }) {
   const b = d.buyWrite;
   const q = b.quote;
   const form = html(`<form class="wform" autocomplete="off">
-    <label>Entry, trading days before the ex-date <input name="entry" type="number" min="1" max="10" style="width:52px" value="${b.entryDays}"></label>
-    <label>DTE from entry <input name="dtemin" type="number" min="0" max="30" style="width:52px" value="${b.dteMin}"> to <input name="dtemax" type="number" min="1" max="45" style="width:52px" value="${b.dteMax}"></label>
-    <button type="submit">Apply</button>
+    <label>${t("Entry, trading days before the ex-date")} <input name="entry" type="number" min="1" max="10" style="width:52px" value="${b.entryDays}"></label>
+    <label>${t("DTE from entry")} <input name="dtemin" type="number" min="0" max="30" style="width:52px" value="${b.dteMin}"> ${t("to")} <input name="dtemax" type="number" min="1" max="45" style="width:52px" value="${b.dteMax}"></label>
+    <button type="submit">${t("Apply")}</button>
   </form>`);
   form.onsubmit = (e) => {
     e.preventDefault();
@@ -940,22 +941,22 @@ function renderDmovBuyWrite(ctx, d, opts, { p1, div }) {
   };
   const v = b.verdict;
   ctx.el.append(
-    sect("Buy-write over the ex-date"),
-    ...(v ? [html(`<div style="font-size:15px;margin:4px 0 6px">Entry: <b>${verdictHtml(v.level, v.label.toUpperCase(), v.reason)}</b> <span class="dim">· ${esc(v.reason)} · ${esc(v.basis)}</span></div>`)] : []),
-    hint(`Buy ${b.entryDays} trading day${b.entryDays > 1 ? "s" : ""} before the ex-date, sell the first call above the price on the first expiry ${b.dteMin} to ${b.dteMax} days after the entry, keep the dividend, hold to expiry.`),
+    sect(t("Buy-write over the ex-date")),
+    ...(v ? [html(`<div style="font-size:15px;margin:4px 0 6px">${t("Entry")}: <b>${verdictHtml(v.level, v.label.toUpperCase(), v.reason)}</b> <span class="dim">· ${esc(v.reason)} · ${esc(v.basis)}</span></div>`)] : []),
+    hint(t(b.entryDays > 1 ? "Buy {n} trading days before the ex-date, sell the first call above the price on the first expiry {a} to {b} days after the entry, keep the dividend, hold to expiry." : "Buy {n} trading day before the ex-date, sell the first call above the price on the first expiry {a} to {b} days after the entry, keep the dividend, hold to expiry.", { n: b.entryDays, a: b.dteMin, b: b.dteMax })),
     form,
   );
   if (q) {
     const c = q.call;
     const today = [
-      ["Weekly options", q.weekly ? "yes" : "no (monthlies only)"],
-      ["Next ex-date", `${d.next?.date || "—"}${d.next?.estimated ? " (expected, not announced)" : ""}`],
-      ["Entry", q.entryDate || "—"],
-      ["Expiry", q.expiry ? `${q.expiry} · ${q.dte} days after entry${q.fallback ? ` (monthly: no expiry ${b.dteMin}-${b.dteMax} days after the entry; the history below holds ${q.dte} days too)` : ""}` : "—"],
-      ["Call", c ? `strike ${num(c.strike, 2)} (${pct(q.strikePct)} over the price ${num(q.price, 2)}) · bid ${num(c.bid, 2)} / ask ${num(c.ask, 2)} · open interest ${c.oi}${finite(c.spreadPct) ? ` · spread ${c.spreadPct.toFixed(0)}%` : ""}` : "—"],
-      ["Premium", finite(q.premiumPct) ? `${num(q.premium, 2)} = ${q.premiumPct.toFixed(2)}% of the price${q.premiumEstimated ? ` (estimated for the entry day: ${q.dte} days left instead of ${q.dteNow} today, from today's implied volatility)` : " (today's bid)"}` : "—"],
-      ["Dividend", finite(q.dividendPct) ? `${div(q.dividend)} = ${q.dividendPct.toFixed(2)}%` : "—"],
-      ["Early assignment", q.early ? (q.early.risk ? "LIKELY: the call is in the money and its time value is below the dividend" : q.early.inTheMoney ? "unlikely (time value above the dividend)" : "only if the stock rises above the strike before the ex-date") : "—"],
+      [t("Weekly options"), q.weekly ? t("yes") : t("no (monthlies only)")],
+      [t("Next ex-date"), `${d.next?.date || "—"}${d.next?.estimated ? ` (${t("expected, not announced")})` : ""}`],
+      [t("Entry"), q.entryDate || "—"],
+      [t("Expiry"), q.expiry ? `${q.expiry} · ${t("{n} days after entry", { n: q.dte })}${q.fallback ? ` (${t("monthly: no expiry {a}-{b} days after the entry; the history below holds {n} days too", { a: b.dteMin, b: b.dteMax, n: q.dte })})` : ""}` : "—"],
+      ["Call", c ? `${t("strike {k} ({p} over the price {px}) · bid {b} / ask {a} · open interest {oi}", { k: num(c.strike, 2), p: pct(q.strikePct), px: num(q.price, 2), b: num(c.bid, 2), a: num(c.ask, 2), oi: c.oi })}${finite(c.spreadPct) ? ` · spread ${num(c.spreadPct, 0)}%` : ""}` : "—"],
+      [t("Premium"), finite(q.premiumPct) ? `${t("{p} = {pct}% of the price", { p: num(q.premium, 2), pct: num(q.premiumPct, 2) })}${q.premiumEstimated ? ` (${t("estimated for the entry day: {n} days left instead of {m} today, from today's implied volatility", { n: q.dte, m: q.dteNow })})` : ` (${t("today's bid")})`}` : "—"],
+      [t("Dividend"), finite(q.dividendPct) ? `${div(q.dividend)} = ${num(q.dividendPct, 2)}%` : "—"],
+      [t("Early assignment"), q.early ? (q.early.risk ? t("LIKELY: the call is in the money and its time value is below the dividend") : q.early.inTheMoney ? t("unlikely (time value above the dividend)") : t("only if the stock rises above the strike before the ex-date")) : "—"],
     ];
     ctx.el.append(kv(today));
     if (q.reason) ctx.el.append(hint(esc(q.reason)));
@@ -963,36 +964,36 @@ function renderDmovBuyWrite(ctx, d, opts, { p1, div }) {
   const s = b.sim;
   const h = b.summary;
   ctx.el.append(
-    sect(s ? `Today's terms on the past ${s.n} ex-dates` : `Stock side on the past ${h.n} ex-dates`),
+    sect(s ? t("Today's terms on the past {n} ex-dates", { n: s.n }) : t("Stock side on the past {n} ex-dates", { n: h.n })),
   );
   if (s)
     ctx.el.append(
       kv([
-        ["Return per trade", `average ${p1(s.ret.avg)} · median ${p1(s.ret.median)} · best ${p1(s.ret.max)} · worst ${p1(s.ret.min)}`],
-        ["Winning trades", `${perc1(s.winPct)} · called away ${perc1(s.assignedPct)}`],
-        ["Per year", finite(s.perYearPct) ? `${p1(s.perYearPct)} if repeated every ${q.dte} days (simple, before costs)` : "—"],
+        [t("Return per trade"), t("average {a} · median {m} · best {b} · worst {w}", { a: p1(s.ret.avg), m: p1(s.ret.median), b: p1(s.ret.max), w: p1(s.ret.min) })],
+        [t("Winning trades"), t("{w} · called away {c}", { w: perc1(s.winPct), c: perc1(s.assignedPct) })],
+        [t("Per year"), finite(s.perYearPct) ? t("{p} if repeated every {n} days (simple, before costs)", { p: p1(s.perYearPct), n: q.dte }) : "—"],
       ]),
-      hint("Return = the stock's move from entry to expiry, capped at the strike, plus premium and dividend, each in % of the entry price."),
+      hint(t("Return = the stock's move from entry to expiry, capped at the strike, plus premium and dividend, each in % of the entry price.")),
     );
   ctx.el.append(
     kv([
-      ["Stock, entry to expiry", `average ${p1(h.move.avg)} · median ${p1(h.move.median)} · 1 SD ±${finite(h.move.sd) ? h.move.sd.toFixed(2) : "—"}%`],
-      ["With the dividend", `average ${p1(h.total.avg)}`],
-      ["At or above the entry", perc1(h.atOrAbovePct)],
-      ["Below the entry", h.shortfall.n ? `${h.shortfall.n} times, by ${h.shortfall.avg.toFixed(2)}% on average, at most ${h.shortfall.max.toFixed(2)}%` : "never"],
+      [t("Stock, entry to expiry"), t("average {a} · median {m} · 1 SD ±{sd}%", { a: p1(h.move.avg), m: p1(h.move.median), sd: finite(h.move.sd) ? num(h.move.sd, 2) : "—" })],
+      [t("With the dividend"), t("average {a}", { a: p1(h.total.avg) })],
+      [t("At or above the entry"), perc1(h.atOrAbovePct)],
+      [t("Below the entry"), h.shortfall.n ? t("{n} times, by {a}% on average, at most {m}%", { n: h.shortfall.n, a: num(h.shortfall.avg, 2), m: num(h.shortfall.max, 2) }) : t("never")],
     ]),
   );
   if (b.note) ctx.el.append(hint(esc(b.note)));
   const simBy = new Map((s?.rows || []).map((r) => [r.exDate, r.retPct]));
   ctx.el.append(
     table(b.events, [
-      { key: "exDate", label: "Ex-date", left: true, lbl: true },
-      { key: "entryDate", label: "Entry", left: true },
-      { key: "expiry", label: "Expiry", left: true, fmt: (v) => v || "none" },
+      { key: "exDate", label: t("Ex-date"), left: true, lbl: true },
+      { key: "entryDate", label: t("Entry"), left: true },
+      { key: "expiry", label: t("Expiry"), left: true, fmt: (v) => v || t("none") },
       { key: "dte", label: "DTE" },
-      { key: "movePct", label: "Stock", fmt: p1, cls },
-      { key: "totalPct", label: "Stock +\ndividend", fmt: p1, cls },
-      ...(s ? [{ key: (e) => simBy.get(e.exDate), label: "Buy-write\ntoday's terms", fmt: p1, cls }] : []),
+      { key: "movePct", label: t("Stock"), fmt: p1, cls },
+      { key: "totalPct", label: t("Stock +\ndividend"), fmt: p1, cls },
+      ...(s ? [{ key: (e) => simBy.get(e.exDate), label: t("Buy-write\ntoday's terms"), fmt: p1, cls }] : []),
     ]),
   );
 }

@@ -2,8 +2,9 @@
 // RSI, MACD), LIVE and a quote line. Used by GP/GIP (fills the panel), FV (fair-value lines on top) and DMOV
 // (ex-date markers). A screen adds its own drawing through `decorate`, called after every repaint.
 import { api, esc, px, pct, cls } from "./api.js";
-import { tabs, priceChart, html, liveTab, isLive, liveBar, tickClass, LIVE_MS, delayTag } from "./ui.js";
+import { tabs, priceChart, html, liveTab, isLive, liveBar, tickClass, LIVE_MS, delayTag, themeColor } from "./ui.js";
 import { compute } from "../lib/indicators.js";
+import { t } from "./i18n.js";
 
 // Range → [bar size, bars shown]. 10Y on weekly bars, MAX on monthly bars.
 export const RANGES = {
@@ -24,7 +25,7 @@ const STUDIES = [
   { id: "SMA200", label: "SMA 200", color: "#ff5ec8" },
   { id: "EMA20", label: "EMA 20", color: "#f2d21b" },
   { id: "BB", label: "Bollinger 20,2", color: "#b48cff" },
-  { id: "VOL", label: "Volume", color: "#8c8c8c" },
+  { id: "VOL", label: "Volume", color: "#8c8c8c" }, // labels go through t() where shown
   { id: "RSI", label: "RSI 14", color: "#ffbf66" },
   { id: "MACD", label: "MACD 12,26,9", color: "#3ee0c5" },
 ];
@@ -162,6 +163,30 @@ function drawStudies(chart, bars, on, from = 0) {
 }
 
 /**
+ * Watermark text like TradingView: symbol and resolution ("AAPL, 1D"), the security's name below when known.
+ * Exchange prefixes ("US:", "YAHOO:") are dropped.
+ */
+export function watermarkLines(symbol, resolution, name = "") {
+  const sym = String(symbol || "").replace(/^[A-Z]+:/, "");
+  const head = [sym, resolution].filter(Boolean).join(", ");
+  return [head, name && name !== sym ? name : ""].filter(Boolean);
+}
+
+// Symbol and resolution as a transparent watermark in the middle of the price pane (Lightweight Charts plugin).
+// Also used by GSW's own line charts.
+export function addWatermark(chart, lines, big) {
+  const LW = window.LightweightCharts;
+  if (!lines.length || !LW.createTextWatermark) return;
+  const a = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(getComputedStyle(document.documentElement).getPropertyValue("--amber").trim());
+  const color = a ? `rgba(${parseInt(a[1], 16)},${parseInt(a[2], 16)},${parseInt(a[3], 16)},0.16)` : "rgba(255,160,40,0.16)";
+  LW.createTextWatermark(chart.panes()[0], {
+    horzAlign: "center",
+    vertAlign: "center",
+    lines: lines.map((text, i) => ({ text, color, fontSize: i ? (big ? 20 : 14) : big ? 56 : 34, fontStyle: i ? "" : "bold" })),
+  });
+}
+
+/**
  * Mounts the chart with its control row into `host`.
  * opts: range (start range), ranges (tabs shown; [] = none), rangeMap (own range → [bar size, bars]),
  *   type "candles" | "line", studiesKey + defaultStudies (saved choice), live (LIVE tab), fill (GP: fills the panel,
@@ -187,8 +212,8 @@ export async function ohlcChart(ctx, host, {
   for (const s of STUDIES) {
     const b = document.createElement("button");
     b.className = `tab${on.includes(s.id) ? " on" : ""}`;
-    b.title = `Show or hide ${s.label}`;
-    b.innerHTML = `<span style="color:${s.color}">■</span> ${esc(s.label)}`;
+    b.title = t("Show or hide {study}", { study: t(s.label) });
+    b.innerHTML = `<span style="color:${themeColor(s.color)}">■</span> ${esc(t(s.label))}`;
     b.onclick = () => {
       const i = on.indexOf(s.id);
       if (i >= 0) on.splice(i, 1);
@@ -215,11 +240,13 @@ export async function ohlcChart(ctx, host, {
     current?.remove();
     box.innerHTML = "";
     const bars = res.candles;
-    if (!bars.length) { current = null; box.append(html(`<p class="hint">No price data for this range.</p>`)); return; }
+    if (!bars.length) { current = null; box.append(html(`<p class="hint">${esc(t("No price data for this range."))}</p>`)); return; }
     current = priceChart(box, { type });
     const from = Math.max(0, bars.length - shown);
     const vis = bars.slice(from);
     current.series.setData(type === "candles" ? vis : vis.map((b) => ({ time: b.time, value: b.close })));
+    const own = ctx.sec && ctx.sec.id === symbol;
+    addWatermark(current.chart, watermarkLines(own ? ctx.sec.ticker || symbol : res.symbol || symbol, rangeMap[range][0], own ? ctx.sec.name : ""), fill);
     drawStudies(current.chart, bars, on, from);
     decorate?.(current.chart, current.series, { bars, vis, from, range, type });
     // Maximising the panel keeps the same dates in view instead of opening empty space on the left.
@@ -239,7 +266,7 @@ export async function ohlcChart(ctx, host, {
       if (!ctx.live() || gone) return;
       current?.remove();
       current = null;
-      box.replaceChildren(html(`<p class="hint">Price chart not available: ${esc(e.message)}</p>`));
+      box.replaceChildren(html(`<p class="hint">${esc(t("Price chart not available: {msg}", { msg: e.message }))}</p>`));
       return;
     }
     if (!ctx.live() || gone) return;
@@ -255,7 +282,7 @@ export async function ohlcChart(ctx, host, {
     const bars = res.candles;
     const last = bars.at(-1), first = bars[Math.max(0, bars.length - shown)];
     const move = last && first ? ((last.close - first.open) / first.open) * 100 : null;
-    quote.innerHTML = `${esc(res.symbol)}  last <b class="amber ${flash}">${px(last?.close)}</b>${delayTag(res)}  <span class="${cls(move)}">${pct(move)}</span> over ${range}${live && isLive() ? `  <span class="up">LIVE</span>` : ""}`;
+    quote.innerHTML = `${esc(res.symbol)}  ${esc(t("last"))} <b class="amber ${flash}">${px(last?.close)}</b>${delayTag(res)}  <span class="${cls(move)}">${pct(move)}</span> ${esc(t("over {range}", { range }))}${live && isLive() ? `  <span class="up">LIVE</span>` : ""}`;
   }
   // LIVE: every 5 seconds the latest price moves the last bar (or opens a new one on intraday ranges).
   async function tick() {

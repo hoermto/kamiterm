@@ -13,6 +13,8 @@ export function topXVal(v, fallback = 25) {
  * gefüllt in Rang-Reihenfolge aus dem Kauf-Fenster, nicht gehaltene Titel, ohne gesperrte (lockedSymbols).
  * Kauf-Fenster: Rang 1…N. Mit skipMa (Option „M&A ignorieren“) zählen M&A-markierte Titel (row.maFlag) nicht mit:
  * Das Fenster sind dann die ersten N Ränge ohne M&A (z. B. N=5, Rang 3 M&A → Ränge 1, 2, 4, 5, 6).
+ * Titel, die in einem anderen Universum gehalten werden, zählen ebenso nicht zum Fenster (skippedElsewhere: Hinweis);
+ * der nächste Rang rückt nach. Jedes Universum ist ein eigenes Depot, ein Titel wird nicht doppelt gekauft.
  * @param {Array<{ticker:string,rank:number,maFlag?:boolean}>} rows  Rangliste (rank = Original-Rang)
  * @param {Array<{symbol:string,universe?:string}>} positions offene Positionen (alle Universen)
  * @param {{n:number, universe:string, lockedSymbols?:Iterable<string>, maxRank?:number, skipMa?:boolean}} opts
@@ -37,13 +39,12 @@ export function buySlotCandidates(rows, positions, { n, universe, lockedSymbols 
     .sort((a, b) => Number(a.rank) - Number(b.rank));
   // Kauf-Fenster bestimmen
   const fixedLimit = Number.isFinite(Number(maxRank)) && Number(maxRank) > 0 ? Math.floor(Number(maxRank)) : null;
-  const windowRows = [], skippedMa = [];
+  const windowRows = [], skippedMa = [], skippedElsewhere = [];
   for (const r of sorted) {
-    if (skipMa && r.maFlag) {
-      if (windowRows.length < N) skippedMa.push(r.ticker);
-      continue;
-    }
-    if (fixedLimit != null ? Number(r.rank) > fixedLimit : (skipMa ? windowRows.length >= N : Number(r.rank) > N)) break;
+    const t = up(r.ticker);
+    if (fixedLimit != null ? Number(r.rank) > fixedLimit : (skipMa ? windowRows.length >= N : Number(r.rank) > N + skippedElsewhere.length)) break;
+    if (skipMa && r.maFlag) { skippedMa.push(r.ticker); continue; }
+    if (heldElsewhere.has(t) && !heldSymbols.has(t)) { skippedElsewhere.push({ ticker: r.ticker, rank: Number(r.rank), in: heldElsewhere.get(t) }); continue; }
     windowRows.push(r);
   }
   const windowEnd = windowRows.length ? Number(windowRows.at(-1).rank) : null;
@@ -57,5 +58,5 @@ export function buySlotCandidates(rows, positions, { n, universe, lockedSymbols 
     candidates.push({ ticker: r.ticker, rank: Number(r.rank), slot: held + candidates.length + 1 });
   }
   return { n: N, held, free, heldSymbols, heldElsewhere, candidates, shortfall: free - candidates.length, skippedLocked,
-    skippedMa: new Set(skippedMa.map(up)), windowEnd, skipMa: !!skipMa };
+    skippedMa: new Set(skippedMa.map(up)), skippedElsewhere, windowEnd, skipMa: !!skipMa };
 }

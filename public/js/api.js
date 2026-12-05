@@ -1,11 +1,13 @@
 // Talking to the local server, and the number and date formats every screen shares.
+import { lang, locale, dateLocale, day } from "./i18n.js";
 
 async function req(method, url, body) {
   const r = await fetch(url, {
     method,
+    // x-lang: texts from the server (notes, hints, errors) come in the language set in SETTINGS
     headers: body
-      ? { "Content-Type": "application/json", "x-qt": "1" }
-      : { "x-qt": "1" },
+      ? { "Content-Type": "application/json", "x-qt": "1", "x-lang": lang() }
+      : { "x-qt": "1", "x-lang": lang() },
     body: body ? JSON.stringify(body) : undefined,
   });
   const text = await r.text();
@@ -59,20 +61,21 @@ export function px(v) {
   if (!finite(v)) return "—";
   const a = Math.abs(v);
   const d = a >= 1000 ? 2 : a >= 10 ? 2 : a >= 1 ? 4 : a >= 0.01 ? 5 : 8;
-  return v.toLocaleString("en-US", {
+  return v.toLocaleString(locale(), {
     minimumFractionDigits: Math.min(d, 2),
     maximumFractionDigits: d,
   });
 }
 export const num = (v, d = 2) =>
   finite(v)
-    ? v.toLocaleString("en-US", {
+    ? v.toLocaleString(locale(), {
         minimumFractionDigits: d,
         maximumFractionDigits: d,
       })
     : "—";
+// de: +1,23 % · en: +1.23%
 export const pct = (v, d = 2) =>
-  finite(v) ? `${v > 0 ? "+" : ""}${v.toFixed(d)}%` : "—";
+  finite(v) ? `${v > 0 ? "+" : ""}${num(v, d)}${lang() === "de" ? " %" : "%"}` : "—";
 export const chg = (v, d = 2) =>
   finite(v) ? `${v > 0 ? "+" : ""}${num(v, d)}` : "—";
 export const cls = (v) =>
@@ -95,7 +98,7 @@ export const date = (t) => {
     t instanceof Date
       ? t
       : new Date(typeof t === "number" && t < 1e12 ? t * 1000 : t);
-  return Number.isNaN(+d) ? "—" : d.toISOString().slice(0, 10);
+  return Number.isNaN(+d) ? "—" : day(d);
 };
 export function ago(t) {
   const d = new Date(typeof t === "number" && t < 1e12 ? t * 1000 : t);
@@ -103,5 +106,5 @@ export function ago(t) {
   if (!Number.isFinite(s)) return "";
   if (s < 3600) return `${Math.max(1, Math.round(s / 60))}m`;
   if (s < 86400) return `${Math.round(s / 3600)}h`;
-  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  return d.toLocaleDateString(dateLocale(), { day: "numeric", month: "short" });
 }
