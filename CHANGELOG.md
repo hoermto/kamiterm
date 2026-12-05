@@ -20,6 +20,8 @@ Alle nennenswerten Änderungen am Terminal. Versionsnummer: nur in `package.json
 - **OHLC-Charts (GP/GIP, FV, DMOV): Symbol und Auflösung als Wasserzeichen** im Hintergrund des Kursbereichs wie in TradingView („AAPL, 1D“, Name darunter wenn bekannt; ohne Börsenpräfix). Über den gemeinsamen Baustein `ohlc-chart.js` (Lightweight Charts `createTextWatermark`). Auch in den GSW-Charts ① Signal, ② Kursverhältnis und ③ Kurse („GLD / SLV, 1D“, „GLD · SLV, 1D“).
 
 ### Änderungen
+- **RSL-Alarme: eine Meldung je Universum** mit allen Verkäufen (Stück, Schlusskurs, P&L in % und absolut nach Gebühren, Grund) und Käufen (Rang, Stück in Bruchteilen, Betrag), Konto-Zeile (Cash + Verkaufserlös, Equity, Cash danach) und übersprungenen Titeln; Neues ist mit „(neu)“ markiert. Kauf-Betrag wie im Backtest: je Kauf min(Equity / N, verfügbares Cash), Erlöse der Verkaufssignale eingerechnet; ein Verkaufssignal macht seinen Slot frei (auch im Screen). Die Alarmliste zeigt die Meldung mehrzeilig.
+- **RSL26 › Holdings: Einlage je Universum** (Startgeld des echten Depots, gespeichert im Buch). Cash = Einlage − Käufe − Gebühren + Verkaufserlöse, also mit Zinseszins; Anzeige Cash, Equity und Höchstbetrag je Kauf, der KAUF-Hinweis der Rangliste nennt Stück und Betrag. Ohne Einlage nennen die Alarme nur Kurs und Rang.
 - **RSL Kauf-Kandidaten: im anderen Universum gehaltene Titel werden übersprungen,** der nächste Rang rückt nach (kein Doppelkauf); der Screen markiert sie, der Alarm meldet „übersprungen (schon im Depot …)“.
 - **RSL Signal-Basis gilt für Kauf-Kandidaten und Alarme:** „Fr-Schluss“ → Kauf-Kandidaten nach dem Rang am Freitagsschluss (Rangliste bleibt aktuell); „Aktuell“ → laufende Woche, und die RSL-Alarme rechnen dann ebenfalls mit der laufenden Woche.
 
