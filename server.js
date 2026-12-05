@@ -689,8 +689,11 @@ export const APP_VERSION = ${JSON.stringify(VERSION)};
       if (req.method === "POST") {
         const body = await readBody(req);
         const action = String(body.action || body.op || "").toUpperCase();
-        // ADD|BUY, EDIT (id), SELL, DELETE, REOPEN
+        // ADD|BUY, EDIT (id), SELL, DELETE, REOPEN; HDAX/SXXP mit priceCur=LOCAL: Preis in EUR umrechnen
+        const { localPricesToEur } = await import("./lib/fn/grokki-eu.js");
+        const fxNotes = await localPricesToEur(body, rslWatch.loadBook());
         const r = rslWatch.applyAction(action, body);
+        if (fxNotes.length && r.message) r.message += ` · ${fxNotes.join(" · ")}`;
         const book = rslWatch.loadBook();
         return send(res, 200, {
           ...r,

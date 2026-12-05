@@ -397,4 +397,10 @@ export default {
   "Berechne Backtest (kann bis ~45 Sekunden dauern)…": "Working out the backtest (can take up to ~45 seconds)…",
   "Ergebnis anzeigen": "Show the result",
   "Walk-Forward konnte nicht starten: {msg}": "Walk-forward could not start: {msg}",
+  "Währung des eingegebenen Preises. HDAX und STOXX 600 rechnen in EUR; ein Preis in Landeswährung (CHF, GBp, SEK …) wird zum Devisenkurs des Tages in EUR umgerechnet.": "Currency of the price you enter. HDAX and STOXX 600 work in EUR; a price in local currency (CHF, GBp, SEK …) is converted to EUR at that day's exchange rate.",
+  "Landeswährung": "local currency",
+  "Datum ungültig: {d}": "Invalid date: {d}",
+  "Kein Devisenkurs {fx} bis {d}": "No exchange rate {fx} up to {d}",
+  "{sym} ist nicht in {u}: Landeswährung unbekannt, Preis bitte in EUR eingeben": "{sym} is not in {u}: local currency unknown, please enter the price in EUR",
+  "{v} {cur} = {eur} EUR (Kurs {fx} vom {d})": "{v} {cur} = {eur} EUR (rate {fx} on {d})",
 };

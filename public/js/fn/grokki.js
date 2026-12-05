@@ -876,8 +876,9 @@ async function rsl(ctx) {
     const addForm=html(`<form style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0">
     <input name="symbol" placeholder="Symbol" required style="width:80px">${uniSel(universe)}
     <label>${esc(t('Kauf'))} <input name="buyDate" type="date" value="${today}"></label>
-    <input name="buyPrice" placeholder="${esc(t('Preis'))}" inputmode="decimal" style="width:70px"><input name="qty" placeholder="${esc(t('Stück'))}" inputmode="decimal" title="${esc(t('Stückzahl, Bruchstücke erlaubt (z. B. 3,25 oder 3.25)'))}" style="width:70px">
+    <input name="buyPrice" placeholder="${esc(t('Preis'))}" inputmode="decimal" style="width:70px">${curSel(universe)}<input name="qty" placeholder="${esc(t('Stück'))}" inputmode="decimal" title="${esc(t('Stückzahl, Bruchstücke erlaubt (z. B. 3,25 oder 3.25)'))}" style="width:70px">
     <input name="note" placeholder="${esc(t('Notiz'))}" style="width:140px"><button type="submit">${esc(t('Hinzufügen'))}</button></form>`);
+    curFollowsUni(addForm);
     addForm.onsubmit=e=>{e.preventDefault();post({action:'ADD',...Object.fromEntries(new FormData(addForm))});};
     holdingsHost.append(addForm);
     if(pos.length) {
@@ -916,7 +917,7 @@ async function rsl(ctx) {
         if(b.dataset.hDel){ if(confirm(t('{s} ({u}) endgültig löschen? Keine Historie.',{s:p.symbol,u:p.universe}))) post({action:'DELETE',id}); return; }
         if(b.dataset.hSell){
           const f=html(`<form style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0"><b>${esc(t('Verkaufen {s} ({u})',{s:p.symbol,u:p.universe}))}</b>
-            <label>${esc(t('Datum'))} <input name="sellDate" type="date" value="${today}"></label><input name="sellPrice" placeholder="${esc(t('Verkaufskurs'))}" inputmode="decimal" style="width:90px">
+            <label>${esc(t('Datum'))} <input name="sellDate" type="date" value="${today}"></label><input name="sellPrice" placeholder="${esc(t('Verkaufskurs'))}" inputmode="decimal" style="width:90px">${curSel(p.universe)}
             <input name="sellQty" placeholder="${esc(t('Stück (leer = alle{q})',{q:p.qty!=null?' '+fmtQty(p.qty):''}))}" inputmode="decimal" title="${esc(t('Teilverkauf: Stückzahl (Bruchstücke erlaubt, z. B. 1,5). Leer = ganze Position.'))}" style="width:150px">
             <button type="submit">${esc(t('Verkaufen'))}</button><button type="button" data-cancel>${esc(t('Abbrechen'))}</button></form>`);
           f.onsubmit=ev=>{ev.preventDefault();post({action:'SELL',id,...Object.fromEntries(new FormData(f))});};
@@ -925,8 +926,9 @@ async function rsl(ctx) {
         }
         const f=html(`<form style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0"><b>${esc(t('Bearbeiten {s}',{s:p.symbol}))}</b>${uniSel(p.universe)}
           <label>${esc(t('Kauf'))} <input name="buyDate" type="date" value="${esc(p.buyDate||today)}"></label>
-          <input name="buyPrice" placeholder="${esc(t('Preis'))}" inputmode="decimal" value="${p.buyPrice??''}" style="width:70px"><input name="qty" placeholder="${esc(t('Stück'))}" inputmode="decimal" title="${esc(t('Bruchstücke erlaubt (Komma oder Punkt)'))}" value="${p.qty!=null?(lang()==='de'?String(p.qty).replace('.',','):String(p.qty)):''}" style="width:70px">
+          <input name="buyPrice" placeholder="${esc(t('Preis'))}" inputmode="decimal" value="${p.buyPrice??''}" style="width:70px">${curSel(p.universe)}<input name="qty" placeholder="${esc(t('Stück'))}" inputmode="decimal" title="${esc(t('Bruchstücke erlaubt (Komma oder Punkt)'))}" value="${p.qty!=null?(lang()==='de'?String(p.qty).replace('.',','):String(p.qty)):''}" style="width:70px">
           <input name="note" placeholder="${esc(t('Notiz'))}" value="${esc(p.note||'')}" style="width:140px"><button type="submit">${esc(t('Speichern'))}</button><button type="button" data-cancel>${esc(t('Abbrechen'))}</button></form>`);
+        curFollowsUni(f);
         f.onsubmit=ev=>{ev.preventDefault();post({action:'EDIT',id,...Object.fromEntries(new FormData(f))});};
         f.querySelector('[data-cancel]').onclick=()=>editBox.replaceChildren();
         editBox.replaceChildren(f);
@@ -994,6 +996,9 @@ async function rsl(ctx) {
     if(det.open){loaded=true;queueMicrotask(()=>load());}
     return det;
   };
+  // HDAX/STOXX 600: Kurse im Buch in EUR; Preis in Landeswährung rechnet der Server zum Devisenkurs des Tages um
+  const curSel=(u)=>`<select name="priceCur" data-price-cur title="${esc(t('Währung des eingegebenen Preises. HDAX und STOXX 600 rechnen in EUR; ein Preis in Landeswährung (CHF, GBp, SEK …) wird zum Devisenkurs des Tages in EUR umgerechnet.'))}"${canonUni(u)==='HDAX'||canonUni(u)==='SXXP'?'':' hidden'}><option value="EUR">EUR</option><option value="LOCAL">${esc(t('Landeswährung'))}</option></select>`;
+  const curFollowsUni=(f)=>{const us=f.querySelector('select[name="universe"]'),cs=f.querySelector('[data-price-cur]');if(us&&cs)us.addEventListener('change',()=>{const eu=us.value==='HDAX'||us.value==='SXXP';cs.hidden=!eu;if(!eu)cs.value='EUR';});};
   const uniSel=(val)=>`<select name="universe">${SCAN_UNIS.map(u=>`<option value="${u}"${u===canonUni(val)?' selected':''}>${TAB_LABELS[u]}</option>`).join('')}</select>`;
   const refreshHoldings=async(msg)=>{
     try{
