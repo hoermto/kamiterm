@@ -303,3 +303,15 @@ test('rsl26 cutHistory/withUntil: Kurse nur bis Stichtag, Cache-Objekt unveränd
   assert.equal(cutHistory(h, null), h);
   assert.equal(await withUntil('2026-11-20', async () => 'ok'), 'ok');
 });
+
+test('RSL-Alarme: Strategie je Universum wie die App (byUniverse, sonst Preset, sonst global)', async () => {
+  const { UNIVERSE_PRESETS } = await import('../lib/tool-settings.js');
+  const cfg = { universe: 'SPX', n: 5, rrgExit: 'RANK', rankTop: 25, rsExit: 1, ranking: 'RSL26', byUniverse: { SPX: { rankTop: 20 } } };
+  assert.equal(sa.rslUniverseSettings(cfg, 'SPX', UNIVERSE_PRESETS).rankTop, 20);
+  const sx = sa.rslUniverseSettings(cfg, 'SXXP', UNIVERSE_PRESETS);
+  assert.deepEqual([sx.rrgExit, sx.ranking, sx.rsExit, sx.trailLock], ['OFF', 'MOM52_4', 0, 0]);
+  assert.equal(sx.name, undefined, 'nur Strategie-Felder aus dem Preset');
+  const hd = sa.rslUniverseSettings({ ...cfg, byUniverse: { HDAX: { ranking: 'RSL39' } } }, 'HDAX', UNIVERSE_PRESETS);
+  assert.equal(hd.ranking, 'RSL39', 'gespeicherte Werte vor Preset');
+  assert.equal(sa.rslUniverseSettings(cfg, 'NDX', UNIVERSE_PRESETS).rankTop, 25, 'NDX ohne Preset: global');
+});
