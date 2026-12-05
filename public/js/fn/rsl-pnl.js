@@ -5,17 +5,19 @@ const dayNum = (s) => { const t = Date.parse(String(s || '').slice(0, 10) + 'T00
 
 /**
  * P&L einer Position. fee = absolute Gebühr je Order (Kauf und Verkauf; offen: nur Kauf).
- * pnlPct = Kursrendite in % (ohne Gebühren), pnlAbs = (Kurs − Kaufkurs) × Stück − Gebühren (null ohne Stück/Kaufkurs).
+ * Teilverkauf (partialOf): der geschlossene Teil trägt nur die Verkaufsgebühr, die Kaufgebühr bleibt beim offenen Rest
+ * (eine Kauforder). pnlPct = Kursrendite in % (ohne Gebühren), pnlAbs = (Kurs − Kaufkurs) × Stück − Gebühren (null ohne Stück/Kaufkurs).
  */
 export function pnlRow(p, { fee = 1, today = new Date().toISOString().slice(0, 10) } = {}) {
   const closed = p.status === 'closed' || !!p.closedDate;
   const buy = Number(p.buyPrice), qty = p.qty == null || p.qty === '' ? null : Number(p.qty);
   const px = closed ? Number(p.sellPrice) : Number(p.lastClose ?? p.trailClose);
   const ok = buy > 0 && Number.isFinite(px) && px > 0;
-  const fees = closed ? 2 * fee : fee;
+  const buyFee = p.partialOf ? 0 : fee;
+  const fees = (closed ? fee : 0) + buyFee;
   const pnlPct = ok ? (px / buy - 1) * 100 : null;
   const pnlAbs = ok && qty > 0 ? (px - buy) * qty - fees : null;
-  const cost = buy > 0 && qty > 0 ? buy * qty + fee : null;
+  const cost = buy > 0 && qty > 0 ? buy * qty + buyFee : null;
   const b = dayNum(p.buyDate), e = dayNum(closed ? p.closedDate : today);
   return { kind: closed ? 'closed' : 'open', cur: UNI_CUR[p.universe] || 'USD', price: ok ? px : null, pnlPct, pnlAbs, fees, cost,
     pnlAbsPct: pnlAbs != null && cost ? (pnlAbs / cost) * 100 : null, days: b != null && e != null ? Math.round((e - b) / DAY) : null };

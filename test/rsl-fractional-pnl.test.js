@@ -146,3 +146,17 @@ test('shortcut overview covers every key handled in app.js', () => {
   assert.equal(isTyping({ tagName: 'input' }), true);
   assert.equal(isTyping({ tagName: 'DIV' }), false);
 });
+
+test('Teilverkauf: Kaufgebühr nur einmal (beim offenen Rest), Tabelle und Equity gleich', async () => {
+  const { pnlRow, pnlTotals } = await import('../public/js/fn/rsl-pnl.js');
+  const { buildEquity } = await import('../lib/fn/rslpnl.js');
+  const rest = { id: 'a', symbol: 'X', universe: 'SPX', buyDate: '2026-01-05', buyPrice: 100, qty: 6, status: 'open', lastClose: 110 };
+  const part = { ...rest, id: 'b', qty: 4, status: 'closed', closedDate: '2026-01-07', sellPrice: 110, partialOf: 'a' };
+  assert.equal(pnlRow(part).pnlAbs, 39, 'nur Verkaufsgebühr');
+  assert.equal(pnlRow(rest).pnlAbs, 59);
+  assert.equal(pnlTotals([rest, part]).byCur.USD.total, 98, 'zwei Orders = zwei Gebühren');
+  const t = (d) => Date.parse(d + 'T00:00:00Z') / 1000;
+  const bars = ['2026-01-05', '2026-01-06', '2026-01-07', '2026-01-08'].map((d) => ({ time: t(d), close: 110 }));
+  const eq = buildEquity({ positions: [rest, part], seriesBy: new Map([['X', bars]]), benchBars: bars, today: t('2026-01-08') });
+  assert.equal(eq.pnl, 98);
+});
